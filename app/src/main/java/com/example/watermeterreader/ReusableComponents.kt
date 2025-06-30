@@ -7,8 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,8 +30,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,10 +56,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 
-
-// Reusable Option Item
 @Composable
 fun OptionItem(
     iconRes: ImageVector,
@@ -60,7 +70,8 @@ fun OptionItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = {navController.navigate(route)})
-            .padding(vertical = 8.dp),
+            .padding(top = 5.dp)
+            .padding(vertical = 5.dp, horizontal = 25.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -68,19 +79,19 @@ fun OptionItem(
             Icon(
                 imageVector = iconRes,
                 contentDescription = null,
-                modifier = Modifier.padding(end = 8.dp)
+                modifier = Modifier.padding(end = 20.dp).size(32.dp)
             )
-            Text(text = text)
+            Text(text = text, fontSize = 22.sp)
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null
+            contentDescription = null,
+            modifier = Modifier.padding(end = 8.dp).size(32.dp)
         )
     }
 }
 
-
-// Reusable List Card
+//for cards details in History, Unread, Read, Penalty, and Notifications
 @Composable
 fun ListCard(
     name: String,
@@ -93,21 +104,23 @@ fun ListCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 1.dp, horizontal = 8.dp),
-        shape = RoundedCornerShape(10.dp)
+            .padding(vertical = 7.dp, horizontal = 18.dp),
+        shape = RoundedCornerShape(10.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onPrimary)
+
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(60.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.colorScheme.onPrimary)//circle holder for icon and profile pic
             ){
 
-                // Only render Image if image resource is provided
                 image?.let {
                     Image(
                         painter = painterResource(id = it),
@@ -117,7 +130,7 @@ fun ListCard(
                             .clip(CircleShape)
                     )
                 }
-                // Render icon if provided
+
                 icon?.let {
                     Icon(
                         imageVector = it,
@@ -149,21 +162,28 @@ fun ListCard(
     }
 }
 
-// Reusable Input Field
+
+
 @Composable
 fun InputField(label: String, status: Boolean, value: String, onValueChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(label, fontSize = 18.sp) },
         readOnly = status,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(vertical = 10.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.secondary,
+            focusedLabelColor = MaterialTheme.colorScheme.primary
+        ),
+        shape = RoundedCornerShape(8.dp)
     )
 }
 
-// Reusable Detail Item
+//for meter reading details
 @Composable
 fun DetailItem(label: String, value: String) {
     Row(
@@ -177,10 +197,12 @@ fun DetailItem(label: String, value: String) {
     }
 }
 
+//Dashboard
 @Composable
 fun InnerCard(
     title: String,
     content: String,
+    bottomAdditionaltext: Dp =19.dp,
     titleFontsize: TextUnit = 70.sp,
     peso: String = "₱",
     additionalText: String,
@@ -196,8 +218,7 @@ fun InnerCard(
             .fillMaxWidth()
             .clickable(enabled = clickableStatus){navController.navigate(cardRoute)}
             .heightIn(min = 0.dp, max = Dp.Infinity)
-            .aspectRatio(1f)
-            .padding(bottom = 5.dp),
+            .aspectRatio(1f),
         shape = RoundedCornerShape(15.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor)
@@ -231,8 +252,8 @@ fun InnerCard(
             Text(
                 text = additionalText,
                 fontSize = 12.sp,
-                color = textColor,
-                modifier = Modifier.padding(start = 10.dp)
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.padding(start = 10.dp, bottom = bottomAdditionaltext)
             )
             if (progress != null) {
                 Row(
@@ -247,7 +268,7 @@ fun InnerCard(
                             .weight(1f)
                             .height(10.dp),
                         color = textColor,
-                        trackColor = cardColor.copy(alpha = 0.3f),
+                        trackColor = cardColor.copy(alpha = 0.5f),
                         strokeCap = StrokeCap.Round
                     )
                     Text(
@@ -263,13 +284,10 @@ fun InnerCard(
     }
 }
 
+//dashboard (billing period cards)
 @Composable
-fun BillingPeriod(
-    dayFrom: String,
-    monthYearFrom: String,
-    dayTo: String,
-    monthYearTo: String
-) {
+fun BillingPeriod() {
+    val viewModel: MeterReadingViewModel = viewModel()
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -299,15 +317,13 @@ fun BillingPeriod(
                         contentAlignment = Alignment.CenterStart){
                         Row {
                             Text(
-                                text = dayFrom,
+                                text = viewModel.billingPeriodDayFrom,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.secondary,
                                 fontSize = 70.sp,
-                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 7.dp).padding(start = 15.dp)
+                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 5.dp).padding(start = 15.dp)
                             )
                             Text(
-                                text = monthYearFrom,
-                                color = MaterialTheme.colorScheme.secondary,
+                                text = viewModel.billingPeriodMonthYearFrom,
                                 fontSize = 20.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 17.dp)
@@ -341,14 +357,16 @@ fun BillingPeriod(
                         contentAlignment = Alignment.CenterStart){
                         Row {
                             Text(
-                                text = dayTo,
+                                text = viewModel.billingPeriodDayTo,
                                 fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 70.sp,
-                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 7.dp).padding(start = 15.dp)
+                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 5.dp).padding(start = 15.dp)
                             )
                             Text(
-                                text = monthYearTo,
+                                text = viewModel.billingPeriodMonthYearTo,
                                 fontSize = 20.sp,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 17.dp)
                             )
@@ -357,5 +375,93 @@ fun BillingPeriod(
                 }
             }
         }
+    }
+}
+
+// Reusable ProfileLayout composable
+@Composable
+fun SettingsProfileLayout(
+    navController: NavController,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopBar(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                pageTitle = "Profile",
+                actionIcon = null,
+                actionTitle = "",
+                onNavigationClick = {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(Routes.settings) {
+                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                        }
+                    }
+                },
+                navController = navController,
+                topbarColor = MaterialTheme.colorScheme.primaryContainer
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth(1f)
+                    .fillMaxHeight(1f)
+                    .padding(top = 70.dp),
+                shape = RoundedCornerShape(
+                    topStart = 32.dp,
+                    topEnd = 32.dp,
+                    bottomStart = 0.dp,
+                    bottomEnd = 0.dp
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(25.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Top,
+                    content = content
+                )
+            }
+        }
+
+        //Profile picture
+        Box(
+            modifier = Modifier
+                .fillMaxSize().padding(top = 98.dp),
+            contentAlignment = Alignment.TopCenter // Centers the child Box
+        ) {
+            // Outer Box for green border
+            Box(
+                modifier = Modifier
+                    .size(140.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                // Inner Box for profile picture
+                Box(
+                    modifier = Modifier
+                        .size(128.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface)
+                        .align(Alignment.Center)
+                        .clickable { navController.navigate(Routes.profile) }
+                )
+            }
+        }
+
     }
 }

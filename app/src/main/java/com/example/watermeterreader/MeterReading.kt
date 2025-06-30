@@ -72,7 +72,6 @@ fun MeterReading(navController: NavController) {
                         }
                     }
                 },
-                onActionClick = { /* Navigate to info or handle action */ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -267,7 +266,6 @@ fun MeterReadingDetails(navController: NavController) {
                         }
                     }
                 },
-                onActionClick = { /* Navigate to info or handle action */ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -362,7 +360,6 @@ fun Bill(navController: NavController){
                         }
                     }
                 },
-                onActionClick = { /* add overlay for printing status*/ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )

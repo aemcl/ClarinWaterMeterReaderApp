@@ -106,7 +106,6 @@ fun PasswordScreens(
                         }
                     }
                 },
-                onActionClick = { /* Navigate to info or handle action */ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )

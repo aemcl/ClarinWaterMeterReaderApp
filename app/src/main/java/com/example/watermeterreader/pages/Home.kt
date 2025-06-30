@@ -25,13 +25,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.lazy.LazyVerticalGridScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.BillingPeriod
 import com.example.watermeterreader.InnerCard
+import com.example.watermeterreader.MeterReadingViewModel
 import com.example.watermeterreader.Routes
 
 @Composable
 fun Home(navController: NavController) {
+    val viewModel: MeterReadingViewModel = viewModel()
     // Outer card with top-left and top-right rounded corners
     Box(
         modifier = Modifier
@@ -68,16 +71,12 @@ fun Home(navController: NavController) {
                         .fillMaxWidth()
                         .padding(vertical = 14.dp)
                 )
-                BillingPeriod(
-                    dayFrom = "01",
-                    monthYearFrom = "June\n 2025",
-                    dayTo = "21",
-                    monthYearTo = "June\n2025"
-                )
+                BillingPeriod()//dateFrom and dateTo
+
                 // LazyVerticalGrid for 2 cards per row with multiple rows
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(15.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                     modifier = Modifier
@@ -87,37 +86,39 @@ fun Home(navController: NavController) {
                     items(4) { index ->
                         when (index) {
                             0 -> InnerCard(
-                                title = "23",
+                                title = viewModel.totalUnread,
                                 content = "Total \nUnread Meter",
                                 additionalText = "",
-                                progress = 55f,
+                                progress = viewModel.totalUnreadProgress,
                                 peso = "",
-                                cardColor = Color(0xFF4CAF50),
+                                cardColor =MaterialTheme.colorScheme.primaryContainer,
                                 cardRoute = Routes.unreadList,
+                                bottomAdditionaltext = 0.dp,
                                 navController = navController
                             )
                             1 -> InnerCard(
-                                title = "5",
+                                title = viewModel.totalRead,
                                 content = "Total \nRead Meter",
                                 additionalText = "",
-                                progress = 20f,
+                                progress = viewModel.totalReadProgress,
                                 peso = "",
                                 textColor = MaterialTheme.colorScheme.secondary,
                                 cardRoute = Routes.readList,
+                                bottomAdditionaltext = 0.dp,
                                 navController = navController
                             )
                             2 -> InnerCard(
-                                title = "3",
+                                title = viewModel.totalPenalty,
                                 content = "Total Penalty",
-                                additionalText = "P25.00 per month",
-                                progress = 45f,
+                                additionalText = viewModel.penaltyCharge,
+                                progress = viewModel.totalPenaltyProgress,
                                 peso = "",
                                 textColor = MaterialTheme.colorScheme.secondary,
                                 cardRoute = Routes.penaltyList,
                                 navController = navController
                             )
                             3 -> InnerCard(
-                                title = "126.02",
+                                title = viewModel.basicCharge,
                                 titleFontsize = 50.sp,
                                 content = "Basic Charge",
                                 additionalText = "per cubic meter",

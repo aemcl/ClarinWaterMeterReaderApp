@@ -32,7 +32,6 @@ fun UnreadMeter(navController: NavController){
                         }
                     }
                 },
-                onActionClick = { /* Navigate to info or handle action */ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -72,7 +71,6 @@ fun ReadMeter(navController: NavController){
                         }
                     }
                 },
-                onActionClick = { /* Navigate to info or handle action */ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -112,7 +110,6 @@ fun PenaltyMeter(navController: NavController){
                         }
                     }
                 },
-                onActionClick = { /* Navigate to info or handle action */ },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )

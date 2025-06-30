@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +25,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
@@ -99,7 +102,6 @@ fun MainScreen(navController: NavController) {
                         selectedIndex = 0 // Return to Home
                     }
                 },
-                onActionClick = { navController.navigate(Routes.forgotpassword) },
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.primaryContainer
             )
@@ -130,9 +132,16 @@ fun MainScreen(navController: NavController) {
 fun AppNavigationBar(
     navItemList: List<NavItem>,
     selectedIndex: Int,
-    onItemSelected: (Int) -> Unit
+    onItemSelected: (Int) -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.background, // Background color from the image
+    selectedItemColor: Color = MaterialTheme.colorScheme.primaryContainer, // Green for selected item (e.g., Home)
+    unselectedItemColor: Color = MaterialTheme.colorScheme.secondary, // Black for unselected items
+    indicatorColor: Color = Color.Transparent // No visible indicator
 ) {
-    NavigationBar {
+    NavigationBar(
+        containerColor = containerColor, // White background
+        tonalElevation = 0.dp // No elevation for a flat look
+    ) {
         navItemList.forEachIndexed { index, navItem ->
             NavigationBarItem(
                 selected = selectedIndex == index,
@@ -141,7 +150,10 @@ fun AppNavigationBar(
                     BadgedBox(
                         badge = {
                             if (navItem.badgeCount > 0) {
-                                Badge {
+                                Badge(
+                                    containerColor = Color.Red, // Customize badge color
+                                    contentColor = Color.White
+                                ) {
                                     Text(text = navItem.badgeCount.toString())
                                 }
                             }
@@ -149,13 +161,24 @@ fun AppNavigationBar(
                     ) {
                         Icon(
                             imageVector = navItem.icon,
-                            contentDescription = navItem.label
+                            contentDescription = navItem.label,
+                            tint = if (selectedIndex == index) selectedItemColor else unselectedItemColor // Dynamic icon color
                         )
                     }
                 },
                 label = {
-                    Text(text = navItem.label)
-                }
+                    Text(
+                        text = navItem.label,
+                        color = unselectedItemColor // Labels are black in the image, no highlight
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = selectedItemColor,
+                    unselectedIconColor = unselectedItemColor,
+                    selectedTextColor = unselectedItemColor,
+                    unselectedTextColor = unselectedItemColor,
+                    indicatorColor = indicatorColor
+                )
             )
         }
     }

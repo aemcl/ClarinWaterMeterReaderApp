@@ -25,10 +25,38 @@ class MeterReadingViewModel : ViewModel() {
     var cubicmeterused by mutableStateOf("10")
     var amount by  mutableStateOf("270.25")
 
+    //dashboard things
+    var billingPeriodDayFrom by mutableStateOf("23")
+    var billingPeriodMonthYearFrom by mutableStateOf("January\n2025")
+    var billingPeriodDayTo by mutableStateOf("26")
+    var billingPeriodMonthYearTo by mutableStateOf("February\n2025")
+
+    var totalUnread by mutableStateOf("23")
+    var totalUnreadProgress by mutableStateOf(55f)
+    var totalRead by mutableStateOf("5")
+    var totalReadProgress by mutableStateOf(20f)
+    var totalPenalty by mutableStateOf("3")
+    var totalPenaltyProgress by mutableStateOf(100f)
+    var penaltyCharge by mutableStateOf("₱25.00")
+    var basicCharge by mutableStateOf("126.02")
+
+
+
     fun resetFields() {
         consumer = ""
         showDetails = false
         digitStates.forEach { it.value = "" }
         isChecked = false
     }
+}
+
+class ProfileViewModel : ViewModel() {
+    var readerAccNo by mutableStateOf("123456")
+    var readerName by mutableStateOf("Angela Evian Mae")
+
+    var username by  mutableStateOf("aem")
+    var waterMeterId by  mutableStateOf("A12345")
+    var areaOffice by  mutableStateOf("Poblacion Norte")
+    var mobileNumber by  mutableStateOf("0912 405 9137")
+
 }
