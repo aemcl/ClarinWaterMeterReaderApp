@@ -4,11 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.watermeterreader.pages.History
-import com.example.watermeterreader.pages.Home
-import com.example.watermeterreader.pages.Notifications
+import com.example.watermeterreader.pages.About
+import com.example.watermeterreader.pages.HelpCenter
 import com.example.watermeterreader.pages.Settings
-import com.example.watermeterreader.ui.theme.WaterMeterReaderTheme
 
 @Composable
 fun AppNavigation(){
@@ -23,6 +21,9 @@ fun AppNavigation(){
         composable(Routes.mainscreen) {
             MainScreen(navController)
         }
+        composable(Routes.settings) {
+            Settings(navController)
+        }
         composable(Routes.termsofservice) {
             Agreements().TermsofService(navController)
         }
@@ -33,7 +34,46 @@ fun AppNavigation(){
             ForgotPassword(navController)
         }
         composable(Routes.resetpassword) {
-            ResetPasswordScreen(navController)
+            ResetPassword(navController)
+        }
+
+        composable(Routes.changepassword) {
+            ChangePassword(navController)
+        }
+        composable(Routes.changepasswordconfirm) {
+            ChangePasswordConfirm(navController)
+        }
+
+        composable(Routes.profile) {
+            Profile(navController)
+        }
+        composable(Routes.editprofile) {
+            EditProfile(navController)
+        }
+
+        composable(Routes.meterreading) {
+            MeterReading(navController)
+        }
+        composable(Routes.readingdetails) {
+            MeterReadingDetails(navController)
+        }
+        composable(Routes.seebill) {
+            Bill(navController)
+        }
+        composable(Routes.helpcenter) {
+            HelpCenter()
+        }
+        composable(Routes.about) {
+            About()
+        }
+        composable(Routes.unreadList) {
+            UnreadMeter(navController)
+        }
+        composable(Routes.readList) {
+            ReadMeter(navController)
+        }
+        composable(Routes.penaltyList) {
+            PenaltyMeter(navController)
         }
     }
 }

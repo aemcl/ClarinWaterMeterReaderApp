@@ -1,21 +1,19 @@
 package com.example.watermeterreader
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.More
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ElectricMeter
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -26,7 +24,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavController
 import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
@@ -50,7 +47,7 @@ fun MainScreen(navController: NavController) {
             badgeCount = 0,
             route = "history",
             topBarNavIcon = null, // Back arrow for History
-            topBarActionIcon = null,
+            topBarActionIcon = Icons.Filled.MoreHoriz,
         ),
         NavItem(
             label = "Notifications",
@@ -66,11 +63,24 @@ fun MainScreen(navController: NavController) {
             badgeCount = 0,
             route = "settings",
             topBarNavIcon = null,
-            topBarActionIcon = Icons.Filled.MoreHoriz,
+            topBarActionIcon = null,
         )
     )
 
     var selectedIndex by remember { mutableIntStateOf(0) }
+    // Define screens where FAB should be visible (Home, History, Notifications)
+    val fabVisibleIndices = listOf(0, 1, 2)
+
+    // Single FAB configuration
+    val fabConfig = if (selectedIndex in fabVisibleIndices) {
+        FabConfig(
+            icon = Icons.Outlined.ElectricMeter,
+            contentDescription = "Read Meter",
+            onClick = { navController.navigate(Routes.meterreading) }
+        )
+    } else {
+        null // Hide FAB for other screens (e.g., Settings)
+    }
 
     BackHandler(enabled = selectedIndex != 0) {
         selectedIndex = 0 // Switch to Home
@@ -90,7 +100,8 @@ fun MainScreen(navController: NavController) {
                     }
                 },
                 onActionClick = { navController.navigate(Routes.forgotpassword) },
-                navController = navController
+                navController = navController,
+                topbarColor = MaterialTheme.colorScheme.primaryContainer
             )
         },
         bottomBar = {
@@ -101,12 +112,16 @@ fun MainScreen(navController: NavController) {
                     selectedIndex = index
                 }
             )
+        },
+        floatingActionButton = {
+            FAB(config = fabConfig)
         }
     ) { innerPadding ->
         ContentScreen(
             modifier = Modifier.padding(innerPadding),
             selectedIndex = selectedIndex,
-            navController = navController
+            navController = navController,
+            onNavigateToHome = { selectedIndex = 0 }
         )
     }
 }
@@ -147,11 +162,16 @@ fun AppNavigationBar(
 }
 
 @Composable
-fun ContentScreen(modifier: Modifier = Modifier, selectedIndex: Int, navController: NavController) {
+fun ContentScreen(
+    modifier: Modifier = Modifier,
+    selectedIndex: Int,
+    navController: NavController,
+    onNavigateToHome: () -> Unit
+) {
     when (selectedIndex) {
         0 -> Home(navController)
-        1 -> History()
+        1 -> History()//(navController, onNavigateToHome)
         2 -> Notifications()
-        3 -> Settings()
+        3 -> Settings(navController)
     }
 }

@@ -1,5 +1,6 @@
 package com.example.watermeterreader
 
+
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,7 @@ fun TopBar(
     pageTitle: String,
     actionIcon: ImageVector?,
     actionTitle: String,
+    topbarColor: Color,
     onNavigationClick: () -> Unit,
     onActionClick: () -> Unit,
     navController: NavController,
@@ -70,9 +73,7 @@ fun TopBar(
         modifier = Modifier
             .fillMaxWidth(),
 //            .statusBarsPadding(),
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = topbarColor)
     )
 }
 

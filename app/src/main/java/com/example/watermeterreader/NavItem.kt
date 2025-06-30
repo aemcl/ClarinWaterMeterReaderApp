@@ -9,6 +9,4 @@ data class NavItem(
     val route: String ,
     val topBarNavIcon: ImageVector? = null,
     val topBarActionIcon: ImageVector? = null,
-//    val actionIcon: ImageVector?= null,
-//    val actionTitle: String,
 )
