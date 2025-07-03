@@ -10,11 +10,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 
 
 @Composable
 fun UnreadMeter(navController: NavController){
+    val viewModel: MeterReadingViewModel = viewModel()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -24,14 +26,9 @@ fun UnreadMeter(navController: NavController){
                 actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -44,16 +41,17 @@ fun UnreadMeter(navController: NavController){
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // List Cards
-        ListCard("Firstname Lastname", "Purok 1, Poblacion Norte", "123456", R.drawable.logo)
-        ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456", R.drawable.logo)
-        ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456", R.drawable.logo)
-        ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456", R.drawable.logo)
+        ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails, navController)
+        ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+        ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+        ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
     }
 }
 }
 
 @Composable
 fun ReadMeter(navController: NavController){
+    val viewModel: MeterReadingViewModel = viewModel()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -63,14 +61,9 @@ fun ReadMeter(navController: NavController){
                 actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -83,16 +76,17 @@ fun ReadMeter(navController: NavController){
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // List Cards
-            ListCard("Firstname Lastname", "Purok 1, Poblacion Norte", "123456")
-            ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456")
-            ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456")
-            ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456")
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null,Routes.readingdetails, navController)
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
         }
     }
 }
 
 @Composable
 fun PenaltyMeter(navController: NavController){
+    val viewModel: MeterReadingViewModel = viewModel()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -102,14 +96,9 @@ fun PenaltyMeter(navController: NavController){
                 actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -122,10 +111,10 @@ fun PenaltyMeter(navController: NavController){
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // List Cards
-            ListCard("Firstname Lastname", "Purok 1, Poblacion Norte", "123456")
-            ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456")
-            ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456")
-            ListCard("Purok 1, Poblacion Norte", "Purok 1, Poblacion Norte", "Serial No. 123456")
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
+            ListCard(viewModel.consumer, viewModel.serviceAddress, viewModel.meterSerial, R.drawable.logo, null, Routes.readingdetails,navController)
         }
     }
 }

@@ -1,44 +1,35 @@
 package com.example.watermeterreader.pages
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.OptionItem
-import com.example.watermeterreader.SettingsProfileLayout
 import com.example.watermeterreader.ProfileViewModel
 import com.example.watermeterreader.Routes
+import com.example.watermeterreader.SettingsProfileLayout
+import com.example.watermeterreader.TopBar
 
 @Composable
 fun Settings(navController: NavController) {
@@ -69,12 +60,82 @@ fun Settings(navController: NavController) {
 }
 
 @Composable
-fun HelpCenter(){
-
+fun HelpCenter(navController: NavController){
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopBar(
+                icon =  Icons.AutoMirrored.Filled.ArrowBack,
+                pageTitle = "Help Center",
+                actionIcon = null,
+                actionTitle = "",
+                onNavigationClick = {
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate("home") {
+                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                        }
+                    }
+                },
+                onActionClick = {},
+                navController = navController,
+                topbarColor = MaterialTheme.colorScheme.background
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            //Content here
+            Text(
+                text = "",
+                fontSize = 44.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 25.dp)
+            )
+        }
+    }
 }
 
 @Composable
-fun About(){
-
+fun About(navController: NavController){
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopBar(
+                icon =  Icons.AutoMirrored.Filled.ArrowBack,
+                pageTitle = "About",
+                actionIcon = null,
+                actionTitle = "",
+                onNavigationClick = {
+                        navController.popBackStack()
+                },
+                onActionClick = {},
+                navController = navController,
+                topbarColor = MaterialTheme.colorScheme.background
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            //Content here
+            Text(
+                text = "",
+                fontSize = 44.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 25.dp)
+            )
+        }
+    }
 }
 

@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,7 +45,8 @@ fun Home(navController: NavController) {
         Card(
             modifier = Modifier
                 .fillMaxWidth(1f)
-                .fillMaxHeight(0.9f),
+                .fillMaxHeight(1f)
+                .padding(top = 70.dp),
             shape = RoundedCornerShape(
                 topStart = 32.dp,
                 topEnd = 32.dp,

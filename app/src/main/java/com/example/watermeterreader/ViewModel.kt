@@ -1,13 +1,13 @@
 package com.example.watermeterreader
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
 class MeterReadingViewModel : ViewModel() {
-    var consumer by mutableStateOf("")
+    var consumer by mutableStateOf("Angela Evian Mae")
     var showDetails by mutableStateOf(false)
     var meterReading by mutableStateOf("")
     var meterSerial by mutableStateOf("MTR-789456")
@@ -32,11 +32,11 @@ class MeterReadingViewModel : ViewModel() {
     var billingPeriodMonthYearTo by mutableStateOf("February\n2025")
 
     var totalUnread by mutableStateOf("23")
-    var totalUnreadProgress by mutableStateOf(55f)
+    var totalUnreadProgress by mutableFloatStateOf(55f)
     var totalRead by mutableStateOf("5")
-    var totalReadProgress by mutableStateOf(20f)
+    var totalReadProgress by mutableFloatStateOf(20f)
     var totalPenalty by mutableStateOf("3")
-    var totalPenaltyProgress by mutableStateOf(100f)
+    var totalPenaltyProgress by mutableFloatStateOf(100f)
     var penaltyCharge by mutableStateOf("₱25.00")
     var basicCharge by mutableStateOf("126.02")
 
@@ -55,8 +55,14 @@ class ProfileViewModel : ViewModel() {
     var readerName by mutableStateOf("Angela Evian Mae")
 
     var username by  mutableStateOf("aem")
-    var waterMeterId by  mutableStateOf("A12345")
+    var accountNumber by  mutableStateOf("A12345")
     var areaOffice by  mutableStateOf("Poblacion Norte")
     var mobileNumber by  mutableStateOf("0912 405 9137")
 
+}
+
+class NotificationsViewModel : ViewModel() {
+    var notifLabel by mutableStateOf("Success")
+    var notifMessage by mutableStateOf("Data sync completed for all accounts at 12:39 PM PST, June 19, 2025. All field readings are uploaded.")
+    var notifTime by  mutableStateOf("Just now")
 }

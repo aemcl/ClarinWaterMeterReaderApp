@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,10 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -64,14 +58,9 @@ fun MeterReading(navController: NavController) {
                 actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -108,8 +97,9 @@ fun MeterReading(navController: NavController) {
                 ) {
                     Text(
                         text = "Enter Meter Reading",
+                        color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 28.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(vertical = 20.dp)
                     )
 
@@ -124,7 +114,7 @@ fun MeterReading(navController: NavController) {
                                 onValueChange = { newValue ->
                                     if (newValue.all { it.isDigit() } && newValue.length <= 1) {
                                         state.value = newValue
-                                        if (newValue.isNotEmpty() && index < 6) {
+                                        if (newValue.isNotEmpty() && index < 3) {
                                             focusManager.moveFocus(FocusDirection.Next)
                                         } else if (newValue.isEmpty() && index > 0) {
                                             focusManager.moveFocus(FocusDirection.Previous)
@@ -135,7 +125,7 @@ fun MeterReading(navController: NavController) {
                                     .size(50.dp, 75.dp)
                                     .border(
                                         1.dp,
-                                        MaterialTheme.colorScheme.secondaryContainer,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                     .background(Color.Transparent)
@@ -143,7 +133,7 @@ fun MeterReading(navController: NavController) {
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                                     textAlign = TextAlign.Center,
                                     fontSize = 35.sp,
-                                    color = Color.Black
+                                    color =  MaterialTheme.colorScheme.onPrimary,
                                 ),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
@@ -161,11 +151,12 @@ fun MeterReading(navController: NavController) {
 
                     Text(
                         "Enter Consumer Name or Water Meter No.",
+                        color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 19.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 100.dp)
                     )
-                    InputField("Enter Name or Account No.", false, viewModel.consumer) { newValue ->
+                    InputField("Name or Water Meter No.", false, "", MaterialTheme.colorScheme.onPrimary) { newValue ->
                         viewModel.consumer = newValue
                         if (newValue.isNotEmpty()) {
                             viewModel.showDetails = true
@@ -175,12 +166,12 @@ fun MeterReading(navController: NavController) {
 
                     if (viewModel.showDetails) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        DetailItem("Meter Serial Number:", viewModel.meterSerial)
-                        DetailItem("Account Number:", viewModel.accountNumber)
-                        DetailItem("Consumer Name:", viewModel.consumerName)
-                        DetailItem("Service Address:", viewModel.serviceAddress)
-                        DetailItem("Consumer Type:", viewModel.consumerType)
-                        DetailItem("Present Reading:", viewModel.previousReading)
+                        DetailItem("Meter Serial Number:",viewModel.meterSerial, MaterialTheme.colorScheme.onPrimary)
+                        DetailItem("Account Number:", viewModel.accountNumber,MaterialTheme.colorScheme.onPrimary)
+                        DetailItem("Consumer Name:", viewModel.consumerName,MaterialTheme.colorScheme.onPrimary)
+                        DetailItem("Service Address:", viewModel.serviceAddress,MaterialTheme.colorScheme.onPrimary)
+                        DetailItem("Consumer Type:", viewModel.consumerType,MaterialTheme.colorScheme.onPrimary)
+                        DetailItem("Previous Reading:", viewModel.previousReading,MaterialTheme.colorScheme.onPrimary)
                     }
                 }
                 Column(
@@ -203,7 +194,7 @@ fun MeterReading(navController: NavController) {
                         Text(
                             text = "I confirm that the reading is correct.",
                             fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
                     Button(
@@ -255,17 +246,12 @@ fun MeterReadingDetails(navController: NavController) {
             TopBar(
                 icon =  Icons.AutoMirrored.Filled.ArrowBack,
                 pageTitle = "Meter Reading",
-                actionIcon = Icons.Default.Edit,
+                actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -279,17 +265,17 @@ fun MeterReadingDetails(navController: NavController) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(16.dp))
-            DetailItem("Meter Serial Number:", viewModel.meterSerial)
-            DetailItem("Account Number:", viewModel.accountNumber)
-            DetailItem("Consumer Name:", viewModel.consumerName)
-            DetailItem("Service Address:", viewModel.serviceAddress)
-            DetailItem("Consumer Type:", viewModel.consumerType)
+            DetailItem("Meter Serial Number:", viewModel.meterSerial, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Account Number:", viewModel.accountNumber, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Consumer Name:", viewModel.consumerName, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Service Address:", viewModel.serviceAddress, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Consumer Type:", viewModel.consumerType, MaterialTheme.colorScheme.onSurface)
             Text("\n")
-            DetailItem("Meter Loan:", viewModel.meterloan)
-            DetailItem("Other Charges:", viewModel.othercharges)
-            DetailItem("Previous Reading:", viewModel.previousReading)
-            DetailItem("Present Reading:", viewModel.presentReading)
-            DetailItem("Cubic Meter Used:", viewModel.cubicmeterused)
+            DetailItem("Meter Loan:", viewModel.meterloan, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Other Charges:", viewModel.othercharges, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Previous Reading:", viewModel.previousReading, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Present Reading:", viewModel.presentReading, MaterialTheme.colorScheme.onSurface)
+            DetailItem("Cubic Meter Used:", viewModel.cubicmeterused, MaterialTheme.colorScheme.onSurface)
 
             //for total amount
             Row(
@@ -319,7 +305,7 @@ fun MeterReadingDetails(navController: NavController) {
                     onClick = { navController.navigate(Routes.seebill) },
                     colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary )
                 ) {
-                    Text("See Bill")
+                    Text("See Bill", fontSize = 20.sp)
                 }
                 Button(
                     onClick = {/* add overlay for printing status*/ },
@@ -333,7 +319,7 @@ fun MeterReadingDetails(navController: NavController) {
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.size(8.dp)) // Add spacing between icon and text
-                        Text("Print")
+                        Text("Print", fontSize = 20.sp)
                     }
                 }
             }
@@ -352,14 +338,9 @@ fun Bill(navController: NavController){
                 actionIcon = Icons.Filled.Print,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )

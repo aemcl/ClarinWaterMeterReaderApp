@@ -53,6 +53,15 @@ fun LoginScreen(navController: NavController){
     var emailError by remember { mutableStateOf("") }
     var passwordError by remember { mutableStateOf("") }
 
+//    var email by rememberSaveable { mutableStateOf("") }
+//    var password by rememberSaveable { mutableStateOf("") }
+//    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+//    val isFormValid = email.isNotBlank() && password.isNotBlank()
+//      val isEmailValid = Patterns.EMAIL_ADDRESS.matcher(email).matcher(password)
+//    var emailError by remember { mutableStateOf("") }
+//    var passwordError by remember { mutableStateOf("") }
+    //val auth = Firebase.auth
+
     Column (
         modifier = Modifier
             .fillMaxSize()
@@ -135,6 +144,16 @@ fun LoginScreen(navController: NavController){
         Spacer(modifier = Modifier.height(26.dp))
         Button(
             onClick = {
+
+//                auth.createUserWithEmailAndPassword(email, password)
+//                .addOnCompleteListener{ task ->
+//                    if (task.isSuccessful){
+//                        navController.navigate(Routes.mainscreen)
+//                    }else{
+//                        Toast.makeText(context, "Authentication failed", Toast.LENGTH_SHORT).show()
+//                    }
+//            }
+
 //                emailError = if (email.isBlank()) "Email is required" else ""
 //                passwordError = if (password.isBlank()) "Password is required" else ""
 //                if (emailError.isEmpty() && passwordError.isEmpty()){

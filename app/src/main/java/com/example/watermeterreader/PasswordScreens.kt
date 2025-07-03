@@ -28,7 +28,7 @@ fun ForgotPassword(
     navController: NavController
 ) {
     PasswordScreens(
-        title = "Forgot Password",
+        title = "Forgot Password?",
         content = "That’s okay, it happens! Click on the \n" +
                 "button below to reset your password",
         buttonRoute = Routes.resetpassword,
@@ -58,11 +58,10 @@ fun ChangePassword(
 ) {
     PasswordScreens(
         title = "Change Password",
-        content = "Your change password request has been submitted.\n\n" +
-                "A notification has been sent to your administrator. " +
-                "Please check your email for instructions on how to reset your password. ",
-        buttonRoute = Routes.settings,
-        buttonName = "Back to Settings",
+        content = "Want to change your password? Click on the \n" +
+                "button below to change your password",
+        buttonRoute = Routes.changepasswordconfirm,
+        buttonName = "Request Change password",
         navController = navController
     )
 }
@@ -72,12 +71,12 @@ fun ChangePasswordConfirm(
     navController: NavController
 ) {
     PasswordScreens(
-        title = "Reset Password",
-        content = "Your password reset request has been submitted.\n\n" +
+        title = "Change Password",
+        content = "Your change password request has been submitted.\n\n" +
                 "A notification has been sent to your administrator. Please check your email for " +
-                "instructions on how to reset your password. ",
-        buttonRoute = Routes.login,
-        buttonName = "Back to Log in",
+                "instructions on how to change your password. ",
+        buttonRoute = Routes.settings,
+        buttonName = "Back to Settings",
         navController = navController
     )
 }
@@ -98,14 +97,9 @@ fun PasswordScreens(
                 actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
@@ -133,7 +127,7 @@ fun PasswordScreens(
                 fontWeight = FontWeight.Normal,
                 color = Color.Gray,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(vertical = 4.dp, horizontal = 80.dp)
+                modifier = Modifier.padding(vertical = 4.dp, horizontal = 60.dp)
             )
             Spacer(modifier = Modifier.height(50.dp))
             Button(

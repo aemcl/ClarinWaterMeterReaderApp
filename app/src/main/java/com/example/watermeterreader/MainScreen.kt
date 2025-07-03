@@ -1,6 +1,5 @@
 package com.example.watermeterreader
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -12,6 +11,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ElectricMeter
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -20,9 +21,12 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,28 +39,29 @@ import com.example.watermeterreader.pages.Settings
 
 @Composable
 fun MainScreen(navController: NavController) {
+    
     val navItemList = listOf(
         NavItem(
             label = "Home",
             icon = Icons.Default.Home,
             badgeCount = 0,
-            route = "home",
-            topBarNavIcon = null, // No back arrow for Home
+            route = Routes.home,
+            topBarNavIcon = null,
             topBarActionIcon = null,
         ),
         NavItem(
             label = "History",
             icon = Icons.Filled.History,
             badgeCount = 0,
-            route = "history",
-            topBarNavIcon = null, // Back arrow for History
+            route = Routes.history,
+            topBarNavIcon = null,
             topBarActionIcon = Icons.Filled.MoreHoriz,
         ),
         NavItem(
             label = "Notifications",
             icon = Icons.Default.Notifications,
             badgeCount = 10,
-            route = "notifications",
+            route = Routes.notifications,
             topBarNavIcon = null,
             topBarActionIcon = Icons.Filled.MoreHoriz,
         ),
@@ -64,17 +69,34 @@ fun MainScreen(navController: NavController) {
             label = "Settings",
             icon = Icons.Default.Settings,
             badgeCount = 0,
-            route = "settings",
+            route = Routes.settings,
             topBarNavIcon = null,
             topBarActionIcon = null,
         )
     )
 
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    // Define screens where FAB should be visible (Home, History, Notifications)
-    val fabVisibleIndices = listOf(0, 1, 2)
+    // Initialize selectedIndex, restoring from savedStateHandle if available
+    val selectedIndexState = rememberSaveable {
+        mutableIntStateOf(
+            navController.currentBackStackEntry?.savedStateHandle?.get<Int>("selectedIndex") ?: 0
+        )
+    }
+    var selectedIndex by selectedIndexState
+    var showDropdownMenu by remember { mutableStateOf(false) }// dropdown menu visibility
 
-    // Single FAB configuration
+    // Restore selectedIndex when popping back to MainScreen
+    LaunchedEffect(navController) {
+        navController.currentBackStackEntryFlow.collect { backStackEntry ->
+            if (backStackEntry.destination.route == Routes.mainscreen) {
+                val savedIndex = backStackEntry.savedStateHandle.get<Int>("selectedIndex")
+                if (savedIndex != null) {
+                    selectedIndex = savedIndex
+                }
+            }
+        }
+    }
+
+    val fabVisibleIndices = listOf(0, 1, 2)
     val fabConfig = if (selectedIndex in fabVisibleIndices) {
         FabConfig(
             icon = Icons.Outlined.ElectricMeter,
@@ -82,11 +104,7 @@ fun MainScreen(navController: NavController) {
             onClick = { navController.navigate(Routes.meterreading) }
         )
     } else {
-        null // Hide FAB for other screens (e.g., Settings)
-    }
-
-    BackHandler(enabled = selectedIndex != 0) {
-        selectedIndex = 0 // Switch to Home
+        null
     }
 
     Scaffold(
@@ -96,14 +114,51 @@ fun MainScreen(navController: NavController) {
                 icon = navItemList[selectedIndex].topBarNavIcon,
                 pageTitle = navItemList[selectedIndex].label,
                 actionIcon = navItemList[selectedIndex].topBarActionIcon,
-                actionTitle = "Info",
+                actionTitle = "",
                 onNavigationClick = {
-                    if (selectedIndex != 0) {
-                        selectedIndex = 0 // Return to Home
+                    if (navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    }
+                },
+                onActionClick = {
+                    if (selectedIndex == 1 || selectedIndex == 2) { // History or Notifications
+                        showDropdownMenu = true
                     }
                 },
                 navController = navController,
-                topbarColor = MaterialTheme.colorScheme.primaryContainer
+                topbarColor = MaterialTheme.colorScheme.primaryContainer,
+                dropdownMenu = {
+                    if (selectedIndex == 1 || selectedIndex == 2) { // History or Notifications
+                        DropdownMenu(
+                            expanded = showDropdownMenu,
+                            onDismissRequest = { showDropdownMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Sort by Date") },
+                                onClick = {
+                                    // Implement sort logic (e.g., update History or Notifications data)
+                                    showDropdownMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Clear All") },
+                                onClick = {
+                                    // Implement select logic
+                                    showDropdownMenu = false
+                                }
+                            )
+                            if (selectedIndex == 2) { // Notifications-specific option
+                                DropdownMenuItem(
+                                    text = { Text("Mark All as Read") },
+                                    onClick = {
+                                        // Implement mark all as read logic
+                                        showDropdownMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             )
         },
         bottomBar = {
@@ -127,6 +182,7 @@ fun MainScreen(navController: NavController) {
         )
     }
 }
+
 
 @Composable
 fun AppNavigationBar(
@@ -169,7 +225,7 @@ fun AppNavigationBar(
                 label = {
                     Text(
                         text = navItem.label,
-                        color = unselectedItemColor // Labels are black in the image, no highlight
+                        color = unselectedItemColor
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
@@ -193,8 +249,8 @@ fun ContentScreen(
 ) {
     when (selectedIndex) {
         0 -> Home(navController)
-        1 -> History()//(navController, onNavigateToHome)
-        2 -> Notifications()
+        1 -> History(navController)
+        2 -> Notifications(navController)
         3 -> Settings(navController)
     }
 }

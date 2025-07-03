@@ -10,10 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
 import com.example.watermeterreader.ListCard
 
 @Composable
-fun Notifications() {
+fun Notifications(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -21,18 +22,20 @@ fun Notifications() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        ListCard(
-            name = "Success",
-            address = "Data sync completed for all accounts at 12:39 PM PST, June 19, 2025. All field readings are uploaded.",
-            accountNumber = "Just now",
-            icon = Icons.Filled.Check
+        ListCard("Success","Data sync completed for all accounts at 12:39 PM PST, June 19, 2025. All field readings are uploaded.", "Just now",
+            icon = Icons.Filled.Check,
+            image = null,
+            uniqueReadingRoute = "",
+            isClickable = false,
+            navController = navController
         )
 
-        ListCard(
-            name = "Success",
-            address = "Data sync completed for all accounts at 12:39 PM PST, June 19, 2025. All field readings are uploaded.",
-            accountNumber = "Just now",
-            icon = Icons.Filled.Warning
+        ListCard("Success","Data sync completed for all accounts at 12:39 PM PST, June 19, 2025. All field readings are uploaded.", "Just now",
+            icon = Icons.Filled.Warning,
+            image = null,
+            uniqueReadingRoute = "",
+            isClickable = false,
+            navController = navController
         )
     }
 }

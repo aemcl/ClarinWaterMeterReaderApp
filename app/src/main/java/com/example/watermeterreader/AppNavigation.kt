@@ -4,8 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.watermeterreader.pages.About
-import com.example.watermeterreader.pages.HelpCenter
+import com.example.watermeterreader.pages.History
+import com.example.watermeterreader.pages.Home
+import com.example.watermeterreader.pages.Notifications
 import com.example.watermeterreader.pages.Settings
 
 @Composable
@@ -21,8 +22,17 @@ fun AppNavigation(){
         composable(Routes.mainscreen) {
             MainScreen(navController)
         }
+        composable(Routes.home) {
+            Home(navController)
+        }
+        composable(Routes.history) {
+            History(navController)
+        }
         composable(Routes.settings) {
             Settings(navController)
+        }
+        composable(Routes.notifications) {
+            Notifications(navController)
         }
         composable(Routes.termsofservice) {
             Agreements().TermsofService(navController)
@@ -59,12 +69,6 @@ fun AppNavigation(){
         }
         composable(Routes.seebill) {
             Bill(navController)
-        }
-        composable(Routes.helpcenter) {
-            HelpCenter()
-        }
-        composable(Routes.about) {
-            About()
         }
         composable(Routes.unreadList) {
             UnreadMeter(navController)

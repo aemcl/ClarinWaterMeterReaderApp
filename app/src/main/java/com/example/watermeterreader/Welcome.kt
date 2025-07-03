@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -86,7 +85,7 @@ fun WelcomePage(navController: NavController){
 fun HypertextLink(navController: NavController){
     Column(horizontalAlignment = Alignment.CenterHorizontally)
     {
-        Text(text = "By clicking Continue, you agree to our", textAlign = TextAlign.Center,)
+        Text(text = "By clicking Continue, you agree to our", textAlign = TextAlign.Center)
     Row(horizontalArrangement = Arrangement.Center)
     {
         Text(text = " Terms of Service ",
@@ -94,8 +93,8 @@ fun HypertextLink(navController: NavController){
             textAlign = TextAlign.Center,
             modifier = Modifier.clickable{ navController.navigate(Routes.termsofservice)
             })
-        Text(text = "and ", textAlign = TextAlign.Center,)
-        Text(text = "Privacy and Policy ",
+        Text(text = "and ", textAlign = TextAlign.Center)
+        Text(text = "Privacy Policy ",
             color = Color(0xff0BAD4A),
             textAlign = TextAlign.Center,
             modifier = Modifier.clickable{ navController.navigate(Routes.privacypolicy)

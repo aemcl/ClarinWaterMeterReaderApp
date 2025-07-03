@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,12 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +63,12 @@ fun OptionItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = {navController.navigate(route)})
+            .clickable(onClick = {
+                navController.currentBackStackEntry?.savedStateHandle?.set("selectedIndex", 3)
+                navController.navigate(route) {
+                    popUpTo(Routes.mainscreen) { inclusive = false }
+                }
+            })
             .padding(top = 5.dp)
             .padding(vertical = 5.dp, horizontal = 25.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -94,17 +93,27 @@ fun OptionItem(
 //for cards details in History, Unread, Read, Penalty, and Notifications
 @Composable
 fun ListCard(
-    name: String,
-    address: String,
-    accountNumber: String,
+    label: String,
+    secondText: String,
+    thirdText: String,
     @DrawableRes image: Int? = null,
     icon: ImageVector? = null,
+    uniqueReadingRoute: String,
+    navController: NavController,
+    isClickable: Boolean = true
     /*status: Boolean*/
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp, horizontal = 18.dp),
+            .padding(vertical = 7.dp, horizontal = 18.dp)
+            .then(
+                if (isClickable) {
+                    Modifier.clickable { navController.navigate(uniqueReadingRoute) }
+                } else {
+                    Modifier
+                }
+            ),//should navigate to reading details on each unique id
         shape = RoundedCornerShape(10.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onPrimary)
@@ -148,9 +157,9 @@ fun ListCard(
                     .weight(1f)
                     .padding(start = 16.dp)
             ) {
-                Text(text = name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text(text = address, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 0.9.em)
-                Text(text = accountNumber, fontSize = 14.sp)
+                Text(text = label, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text(text = secondText, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 0.9.em)
+                Text(text = thirdText, fontSize = 14.sp)
             }
             /*Icon(
                 imageVector = if (status) Icons.Default.CheckCircle else Icons.Default.Close,
@@ -165,11 +174,17 @@ fun ListCard(
 
 
 @Composable
-fun InputField(label: String, status: Boolean, value: String, onValueChange: (String) -> Unit) {
+fun InputField(
+    label: String,
+    status: Boolean,
+    value: String,
+    textColor: Color,
+    onValueChange: (String) -> Unit
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, fontSize = 18.sp) },
+        label = { Text(label, fontSize = 18.sp, color = textColor) },
         readOnly = status,
         modifier = Modifier
             .fillMaxWidth()
@@ -185,15 +200,15 @@ fun InputField(label: String, status: Boolean, value: String, onValueChange: (St
 
 //for meter reading details
 @Composable
-fun DetailItem(label: String, value: String) {
+fun DetailItem(label: String, value: String, textColor: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Text(value, fontSize = 16.sp)
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = textColor)
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
     }
 }
 
@@ -393,14 +408,9 @@ fun SettingsProfileLayout(
                 actionIcon = null,
                 actionTitle = "",
                 onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate(Routes.settings) {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
+                    navController.popBackStack()
                 },
+                onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.primaryContainer
             )
