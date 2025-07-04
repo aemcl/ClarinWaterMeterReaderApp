@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,10 +37,22 @@ import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
 import com.example.watermeterreader.pages.Notifications
 import com.example.watermeterreader.pages.Settings
+import com.example.watermeterreader.viewmodel.AuthState
+import com.example.watermeterreader.viewmodel.AuthViewModel
+import com.example.watermeterreader.viewmodel.UserViewModel
 
 @Composable
-fun MainScreen(navController: NavController) {
-    
+fun MainScreen(navController: NavController, authViewModel: AuthViewModel, userViewModel: UserViewModel) {
+
+    val authState = authViewModel.authState.observeAsState()
+
+    LaunchedEffect(authState.value) {
+        when(authState.value){
+            is AuthState.Unauthenticated -> navController.navigate(Routes.login)
+            else -> Unit
+        }
+    }
+
     val navItemList = listOf(
         NavItem(
             label = "Home",
@@ -178,7 +191,8 @@ fun MainScreen(navController: NavController) {
             modifier = Modifier.padding(innerPadding),
             selectedIndex = selectedIndex,
             navController = navController,
-            onNavigateToHome = { selectedIndex = 0 }
+            onNavigateToHome = { selectedIndex = 0 },
+            authViewModel, userViewModel
         )
     }
 }
@@ -245,12 +259,14 @@ fun ContentScreen(
     modifier: Modifier = Modifier,
     selectedIndex: Int,
     navController: NavController,
-    onNavigateToHome: () -> Unit
+    onNavigateToHome: () -> Unit,
+    authViewModel: AuthViewModel,
+    userViewModel: UserViewModel
 ) {
     when (selectedIndex) {
         0 -> Home(navController)
         1 -> History(navController)
         2 -> Notifications(navController)
-        3 -> Settings(navController)
+        3 -> Settings(navController, authViewModel, userViewModel)
     }
 }

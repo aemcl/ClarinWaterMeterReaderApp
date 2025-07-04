@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,8 +51,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 
 @Composable
 fun OptionItem(
@@ -161,12 +164,6 @@ fun ListCard(
                 Text(text = secondText, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 0.9.em)
                 Text(text = thirdText, fontSize = 14.sp)
             }
-            /*Icon(
-                imageVector = if (status) Icons.Default.CheckCircle else Icons.Default.Close,
-                contentDescription = if (status) "Completed" else "Pending",
-                tint = if (status) Color.Green else Color.Red,
-                modifier = Modifier.size(24.dp)
-            )*/
         }
     }
 }
@@ -301,8 +298,10 @@ fun InnerCard(
 
 //dashboard (billing period cards)
 @Composable
-fun BillingPeriod() {
-    val viewModel: MeterReadingViewModel = viewModel()
+fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel()) {
+
+    val waterMeterDetails by billingPeriodViewModel.waterMeterDetails.collectAsStateWithLifecycle()
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -332,13 +331,13 @@ fun BillingPeriod() {
                         contentAlignment = Alignment.CenterStart){
                         Row {
                             Text(
-                                text = viewModel.billingPeriodDayFrom,
+                                text = "${waterMeterDetails?.billingPeriodDayFrom}",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 70.sp,
                                 modifier = Modifier.padding(vertical = 2.dp, horizontal = 5.dp).padding(start = 15.dp)
                             )
                             Text(
-                                text = viewModel.billingPeriodMonthYearFrom,
+                                text = "${waterMeterDetails?.billingPeriodMonthFrom ?: "January"}\n${waterMeterDetails?.billingPeriodYearFrom ?: "2025"}",
                                 fontSize = 20.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 17.dp)
@@ -372,14 +371,14 @@ fun BillingPeriod() {
                         contentAlignment = Alignment.CenterStart){
                         Row {
                             Text(
-                                text = viewModel.billingPeriodDayTo,
+                                text = "${waterMeterDetails?.billingPeriodDayTo}",
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 70.sp,
                                 modifier = Modifier.padding(vertical = 2.dp, horizontal = 5.dp).padding(start = 15.dp)
                             )
                             Text(
-                                text = viewModel.billingPeriodMonthYearTo,
+                                text = "${waterMeterDetails?.billingPeriodMonthTo}"+"\n"+"${waterMeterDetails?.billingPeriodYearTo}",
                                 fontSize = 20.sp,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 textAlign = TextAlign.Center,

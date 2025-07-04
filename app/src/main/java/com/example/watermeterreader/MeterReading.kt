@@ -19,11 +19,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -31,6 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -41,13 +48,42 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.ConsumerViewModel
+import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 
 @Composable
-fun MeterReading(navController: NavController) {
-    val viewModel: MeterReadingViewModel = viewModel()
+fun MeterReading(
+    navController: NavController,
+    consumerViewModel: ConsumerViewModel = viewModel(),
+    meterReadingViewModel: MeterReadingViewModel = viewModel(),
+    waterMeterDetailsViewModel: WaterMeterDetailsViewModel = viewModel()
+) {
+    val meterReading by meterReadingViewModel.meterReading.collectAsStateWithLifecycle()
+    val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
+
+    // State for search input, error messages, and UI control
+    var searchInput by remember { mutableStateOf("") }
+    var isChecked by remember { mutableStateOf(false) }
+    var showErrorDialog by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
+
+    // State for the four single-digit input fields
+    val digitStates = List(4) { remember { mutableStateOf("") } }
+
+    // Combine digits to form present reading
+    val presentReading = digitStates.joinToString("") { it.value }
+
+    // Calculate if submit button should be enabled
+    val isSubmitEnabled = isChecked &&
+            presentReading.length == 4 &&
+            presentReading.all { it.isDigit() } &&
+            consumer != null &&
+            (presentReading.toIntOrNull() ?: 0) <= (consumer?.previousReading ?: Int.MAX_VALUE)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -108,7 +144,7 @@ fun MeterReading(navController: NavController) {
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        viewModel.digitStates.forEachIndexed { index, state ->
+                        digitStates.forEachIndexed { index, state ->
                             TextField(
                                 value = state.value,
                                 onValueChange = { newValue ->
@@ -148,7 +184,7 @@ fun MeterReading(navController: NavController) {
                             )
                         }
                     }
-
+                    // Search field for consumer name or meter serial number
                     Text(
                         "Enter Consumer Name or Water Meter No.",
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -156,22 +192,51 @@ fun MeterReading(navController: NavController) {
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 100.dp)
                     )
-                    InputField("Name or Water Meter No.", false, "", MaterialTheme.colorScheme.onPrimary) { newValue ->
-                        viewModel.consumer = newValue
-                        if (newValue.isNotEmpty()) {
-                            viewModel.showDetails = true
-                            viewModel.meterReading = viewModel.digitStates.joinToString("") { it.value }
-                        }
+                    TextField(
+                        value = searchInput,
+                        onValueChange = { searchInput = it },
+                        label = { Text("Consumer Name or Meter Serial No.") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
+                        )
+                    )
+
+                    // Search button
+                    Button(
+                        onClick = {
+                            consumerViewModel.searchConsumer(searchInput) { success ->
+                                if (success) {
+                                    // Fetch the latest meter reading for this consumer
+                                    consumer?.consumerAccountNumber?.let { accountNumber ->
+                                        meterReadingViewModel.getMeterReadingByConsumer(accountNumber)
+                                    }
+                                } else {
+                                    errorMessage = "Consumer not found"
+                                    showErrorDialog = true
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Text("Search")
                     }
 
-                    if (viewModel.showDetails) {
+                    // Display consumer details if found
+                    if (consumer != null) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        DetailItem("Meter Serial Number:",viewModel.meterSerial, MaterialTheme.colorScheme.onPrimary)
-                        DetailItem("Account Number:", viewModel.accountNumber,MaterialTheme.colorScheme.onPrimary)
-                        DetailItem("Consumer Name:", viewModel.consumerName,MaterialTheme.colorScheme.onPrimary)
-                        DetailItem("Service Address:", viewModel.serviceAddress,MaterialTheme.colorScheme.onPrimary)
-                        DetailItem("Consumer Type:", viewModel.consumerType,MaterialTheme.colorScheme.onPrimary)
-                        DetailItem("Previous Reading:", viewModel.previousReading,MaterialTheme.colorScheme.onPrimary)
+                        DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}", MaterialTheme.colorScheme.onSurface)
+                        DetailItem("Account Number:", "${consumer?.consumerAccountNumber}", MaterialTheme.colorScheme.onSurface)
+                        DetailItem("Consumer Name:", "${consumer?.consumerName}", MaterialTheme.colorScheme.onSurface)
+                        DetailItem("Service Address:", "${consumer?.serviceAddress}", MaterialTheme.colorScheme.onSurface)
+                        DetailItem("Consumer Type:", "${consumer?.consumerType}", MaterialTheme.colorScheme.onSurface)
+                        DetailItem("Previous Reading:", "${consumer?.previousReading}", MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 Column(
@@ -187,8 +252,8 @@ fun MeterReading(navController: NavController) {
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Checkbox(
-                            checked = viewModel.isChecked,
-                            onCheckedChange = { viewModel.isChecked = it },
+                            checked = isChecked,
+                            onCheckedChange = { isChecked = it },
                             modifier = Modifier.padding(end = 1.dp)
                         )
                         Text(
@@ -199,14 +264,21 @@ fun MeterReading(navController: NavController) {
                     }
                     Button(
                         onClick = {
-                            navController.navigate(Routes.readingdetails)
-
-                            /*val meterReading = viewModel.digitStates.joinToString("") { it.value }
-                           if (meterReading.length == 7 && viewModel.isChecked) {
-                               /* Handle Submit Readings with meterReading */
-
-                           }*/
+                            val reading = presentReading.toIntOrNull()
+                            if (reading != null && consumer != null && reading > consumer!!.previousReading) {
+                                errorMessage = "Present reading cannot be greater than previous reading (${consumer!!.previousReading})"
+                                showErrorDialog = true
+                            } else if (reading != null && consumer != null) {
+                                meterReadingViewModel.saveMeterReading(
+                                    consumerAccountNumber = consumer!!.consumerAccountNumber,
+                                    presentReading = reading,
+                                    previousReading = consumer!!.previousReading,
+                                    waterMeterDetailsViewModel = waterMeterDetailsViewModel
+                                )
+                                navController.navigate(Routes.readingdetails)
+                            }
                         },
+                        enabled = isSubmitEnabled,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -218,7 +290,10 @@ fun MeterReading(navController: NavController) {
                     }
                     Button(
                         onClick = {
-                            viewModel.resetFields()
+                            searchInput = ""
+                            digitStates.forEach { it.value = "" }
+                            isChecked = false
+                            consumerViewModel.resetConsumer()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -230,16 +305,45 @@ fun MeterReading(navController: NavController) {
                     ) {
                         Text("Try Again", color = MaterialTheme.colorScheme.secondary, fontSize = 25.sp)
                     }
-                   Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
             }
+        }
+        if (showErrorDialog){
+            AlertDialog(
+                onDismissRequest = { showErrorDialog = false },
+                title = { Text("Error") },
+                text = { Text(errorMessage) },
+                confirmButton = {
+                    Button(onClick = { showErrorDialog = false },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                        Text("OK")
+                    }
+                }
+
+            )
         }
     }
 }
 
 @Composable
-fun MeterReadingDetails(navController: NavController) {
-    val viewModel: MeterReadingViewModel = viewModel()
+fun MeterReadingDetails(
+    navController: NavController,
+    consumerViewModel: ConsumerViewModel = viewModel(),
+    meterReadingViewModel: MeterReadingViewModel = viewModel(),
+    waterMeterDetailsViewModel: WaterMeterDetailsViewModel = viewModel()
+) {
+    val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
+    val meterReading by meterReadingViewModel.meterReading.collectAsStateWithLifecycle()
+    val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
+
+    // Fetch the latest meter reading and water meter details when composable loads
+    LaunchedEffect(consumer?.consumerAccountNumber) {
+        consumer?.consumerAccountNumber?.let { accountNumber ->
+            meterReadingViewModel.getMeterReadingByConsumer(accountNumber)
+        }
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -263,36 +367,37 @@ fun MeterReadingDetails(navController: NavController) {
                 .padding(paddingValues)
                 .padding(horizontal = 30.dp),
             horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        ) {//add logic that if unsay nga consumerAccountNumber/consumerName, maoy mo display yung details
             Spacer(modifier = Modifier.height(16.dp))
-            DetailItem("Meter Serial Number:", viewModel.meterSerial, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Account Number:", viewModel.accountNumber, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Consumer Name:", viewModel.consumerName, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Service Address:", viewModel.serviceAddress, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Consumer Type:", viewModel.consumerType, MaterialTheme.colorScheme.onSurface)
-            Text("\n")
-            DetailItem("Meter Loan:", viewModel.meterloan, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Other Charges:", viewModel.othercharges, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Previous Reading:", viewModel.previousReading, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Present Reading:", viewModel.presentReading, MaterialTheme.colorScheme.onSurface)
-            DetailItem("Cubic Meter Used:", viewModel.cubicmeterused, MaterialTheme.colorScheme.onSurface)
 
-            //for total amount
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    "Current Amount Due: ₱ ",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
+                DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Account Number:", "${consumer?.consumerAccountNumber}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Consumer Name:", "${consumer?.consumerName}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Service Address:", "${consumer?.serviceAddress}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Consumer Type:", "${consumer?.consumerType}", MaterialTheme.colorScheme.onSurface)
+                Text("\n")
+                DetailItem("Meter Loan:", "${waterMeterDetails?.meterloan}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Other Charges:", "${waterMeterDetails?.otherCharges}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Previous Reading:", "${consumer?.previousReading}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Present Reading:", "${meterReading?.presentReading}", MaterialTheme.colorScheme.onSurface)
+                DetailItem("Cubic Meter Used:", "${meterReading?.cubicMeterUsed}", MaterialTheme.colorScheme.onSurface)
+
+                //for total amount
+                Row(
                     modifier = Modifier
-                        .padding(vertical = 45.dp)
-                )
-                Text(viewModel.amount, fontSize = 75.sp, color = MaterialTheme.colorScheme.primary)
-            }
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Current Amount Due: ₱ ",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .padding(vertical = 45.dp)
+                    )
+                    Text("${meterReading?.amount}", fontSize = 75.sp, color = MaterialTheme.colorScheme.primary)
+                }
 
             // Buttons
             Row(
@@ -326,6 +431,7 @@ fun MeterReadingDetails(navController: NavController) {
         }
     }
 }
+
 
 @Composable
 fun Bill(navController: NavController){

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "506283668694",
+    "project_id": "water-meter-reader-e5450",
+    "storage_bucket": "water-meter-reader-e5450.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:506283668694:android:65084e9641cbde472f0577",
+        "android_client_info": {
+          "package_name": "com.example.watermeterreader"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBow-Z8BmwNEpmz7kQ18wwQRe6D4AcvbFQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

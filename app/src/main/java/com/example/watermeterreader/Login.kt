@@ -1,5 +1,6 @@
 package com.example.watermeterreader
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -15,26 +16,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion.Red
-import androidx.compose.ui.graphics.Color.Companion.Unspecified
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,25 +39,27 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.watermeterreader.viewmodel.AuthState
+import com.example.watermeterreader.viewmodel.AuthViewModel
 
 
 @Composable
-fun LoginScreen(navController: NavController){
+fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    var emailError by remember { mutableStateOf("") }
-    var passwordError by remember { mutableStateOf("") }
+    val authState = authViewModel.authState.observeAsState()
+    val context = LocalContext.current
 
-//    var email by rememberSaveable { mutableStateOf("") }
-//    var password by rememberSaveable { mutableStateOf("") }
-//    var passwordVisible by rememberSaveable { mutableStateOf(false) }
-//    val isFormValid = email.isNotBlank() && password.isNotBlank()
-//      val isEmailValid = Patterns.EMAIL_ADDRESS.matcher(email).matcher(password)
-//    var emailError by remember { mutableStateOf("") }
-//    var passwordError by remember { mutableStateOf("") }
-    //val auth = Firebase.auth
+    LaunchedEffect(authState.value) {
+        when (authState.value) {
+            is AuthState.Authenticated -> navController.navigate(Routes.mainscreen)
+            is AuthState.Error -> Toast.makeText(context,
+                (authState.value as AuthState.Error).message, Toast.LENGTH_SHORT).show()
+                else -> Unit
+        }
+    }
 
     Column (
         modifier = Modifier
@@ -96,7 +95,7 @@ fun LoginScreen(navController: NavController){
         TextField(
             value = email,
             onValueChange = {email = it},
-            label = {Text(emailError.ifEmpty{"Email Address"}, color = if (emailError.isNotEmpty()) Red else Unspecified) },
+            label = {Text("Email Address")},
             leadingIcon = {
                 Icon(Icons.Rounded.AccountCircle,
                     contentDescription = "",
@@ -114,7 +113,7 @@ fun LoginScreen(navController: NavController){
 
         TextField(value = password,
             onValueChange = {password = it},
-            label = {Text(passwordError.ifEmpty{"Password"}, color = if (passwordError.isNotEmpty()) Red else Color.Unspecified) },
+            label = {Text("Password") },
             leadingIcon = {
                 Icon(Icons.Rounded.Lock ,
                     contentDescription = "")
@@ -140,27 +139,11 @@ fun LoginScreen(navController: NavController){
                 unfocusedIndicatorColor = Color.Transparent
             )
         )
-
         Spacer(modifier = Modifier.height(26.dp))
-        Button(
-            onClick = {
-
-//                auth.createUserWithEmailAndPassword(email, password)
-//                .addOnCompleteListener{ task ->
-//                    if (task.isSuccessful){
-//                        navController.navigate(Routes.mainscreen)
-//                    }else{
-//                        Toast.makeText(context, "Authentication failed", Toast.LENGTH_SHORT).show()
-//                    }
-//            }
-
-//                emailError = if (email.isBlank()) "Email is required" else ""
-//                passwordError = if (password.isBlank()) "Password is required" else ""
-//                if (emailError.isEmpty() && passwordError.isEmpty()){
-//                    //handle log in here
-//                }
-                navController.navigate(Routes.mainscreen)
-            }, modifier = Modifier
+        Button(onClick = {
+                authViewModel.login(email,password)
+            }, enabled = authState.value != AuthState.Loading,
+            modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
                 .padding(vertical = 4.dp, horizontal = 20.dp),

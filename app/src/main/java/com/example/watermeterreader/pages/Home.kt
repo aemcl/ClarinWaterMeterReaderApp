@@ -24,16 +24,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.lazy.LazyVerticalGridScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.BillingPeriod
 import com.example.watermeterreader.InnerCard
-import com.example.watermeterreader.MeterReadingViewModel
 import com.example.watermeterreader.Routes
 
 @Composable
 fun Home(navController: NavController) {
-    val viewModel: MeterReadingViewModel = viewModel()
     // Outer card with top-left and top-right rounded corners
     Box(
         modifier = Modifier
@@ -86,10 +83,10 @@ fun Home(navController: NavController) {
                     items(4) { index ->
                         when (index) {
                             0 -> InnerCard(
-                                title = viewModel.totalUnread,
+                                title ="23",
                                 content = "Total \nUnread Meter",
                                 additionalText = "",
-                                progress = viewModel.totalUnreadProgress,
+                                progress = 100f,
                                 peso = "",
                                 cardColor =MaterialTheme.colorScheme.primaryContainer,
                                 cardRoute = Routes.unreadList,
@@ -97,10 +94,10 @@ fun Home(navController: NavController) {
                                 navController = navController
                             )
                             1 -> InnerCard(
-                                title = viewModel.totalRead,
+                                title = "12",
                                 content = "Total \nRead Meter",
                                 additionalText = "",
-                                progress = viewModel.totalReadProgress,
+                                progress = 12f,
                                 peso = "",
                                 textColor = MaterialTheme.colorScheme.secondary,
                                 cardRoute = Routes.readList,
@@ -108,17 +105,17 @@ fun Home(navController: NavController) {
                                 navController = navController
                             )
                             2 -> InnerCard(
-                                title = viewModel.totalPenalty,
+                                title = "5",
                                 content = "Total Penalty",
-                                additionalText = viewModel.penaltyCharge,
-                                progress = viewModel.totalPenaltyProgress,
+                                additionalText = "P25.00",
+                                progress = 40f,
                                 peso = "",
                                 textColor = MaterialTheme.colorScheme.secondary,
                                 cardRoute = Routes.penaltyList,
                                 navController = navController
                             )
                             3 -> InnerCard(
-                                title = viewModel.basicCharge,
+                                title = "P100.00",
                                 titleFontsize = 50.sp,
                                 content = "Basic Charge",
                                 additionalText = "per cubic meter",
