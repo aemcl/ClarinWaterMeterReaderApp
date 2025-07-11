@@ -25,6 +25,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,23 +34,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.watermeterreader.viewmodel.AuthState
-import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.OptionItem
+import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
 import com.example.watermeterreader.SettingsProfileLayout
 import com.example.watermeterreader.TopBar
+import com.example.watermeterreader.viewmodel.AuthState
+import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
 
 @Composable
 fun Settings(navController: NavController,authViewModel: AuthViewModel, viewModel: UserViewModel) {
     val authState = authViewModel.authState.observeAsState()
-    val userData = viewModel.userData.observeAsState()
+    val userData by viewModel.userData.collectAsState()
 
     LaunchedEffect(Unit){
-        viewModel.getUserData()
+        viewModel.fetchCurrentUserData()
     }
     LaunchedEffect(authState.value) {
         when(authState.value){
@@ -56,17 +58,16 @@ fun Settings(navController: NavController,authViewModel: AuthViewModel, viewMode
             else -> Unit
         }
     }
-
-    SettingsProfileLayout(navController) {
-        userData.value?.name?.let{
+    SettingsProfileLayout(navController, profileImageRes = R.drawable.user) {
+        userData?.name?.let{
         Text(
             text = it,
             fontSize = 24.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 75.dp)
+            modifier = Modifier.padding(top = 55.dp)
         )}
 
-        userData.value?.userID?.let{
+        userData?.userID?.let{
         Text(
             text = "Account Number: $it",
             style = MaterialTheme.typography.bodyMedium
@@ -79,8 +80,7 @@ fun Settings(navController: NavController,authViewModel: AuthViewModel, viewMode
         ) {
             Text("Sync Readings", fontSize = 20.sp)
         }
-        // Option Items
-        OptionItem(iconRes = Icons.Default.Edit, text = "Edit Profile", route = Routes.editprofile, navController= navController)
+        OptionItem(iconRes = Icons.Default.Edit, text = "Profile", route = Routes.profile, navController= navController)
         OptionItem(iconRes = Icons.Default.LockOpen, text = "Change Password", route = Routes.changepassword, navController= navController)
         OptionItem(iconRes = Icons.AutoMirrored.Filled.Help, text = "Help Center", route = Routes.helpcenter, navController= navController)
         OptionItem(iconRes = Icons.Default.Info, text = "About", route = Routes.about, navController= navController)

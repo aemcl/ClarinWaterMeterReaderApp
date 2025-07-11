@@ -149,7 +149,7 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
                 .padding(vertical = 4.dp, horizontal = 20.dp),
             shape = RoundedCornerShape(8.dp)
         ){
-            Text( text = "LOG IN", fontSize = 19.sp,)
+            Text( text = "LOG IN", fontSize = 19.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))

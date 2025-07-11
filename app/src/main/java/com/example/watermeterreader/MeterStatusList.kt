@@ -1,6 +1,7 @@
 package com.example.watermeterreader
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,10 +11,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -21,9 +27,13 @@ import com.example.watermeterreader.viewmodel.ConsumerListViewModel
 
 //add logic if consumer HAS NO record/data for presentreading, amount, cubicmeterused, display here
 @Composable
-fun UnreadMeter(navController: NavController, viewModel: ConsumerListViewModel = viewModel()){
-
-    val consumers by viewModel.consumerList.collectAsStateWithLifecycle()
+fun UnreadMeter(
+    navController: NavController,
+    consumerListViewModel: ConsumerListViewModel = hiltViewModel()
+){
+    val isLoading by consumerListViewModel.isLoading.collectAsStateWithLifecycle()
+    val error by consumerListViewModel.error.collectAsStateWithLifecycle()
+    val consumers by consumerListViewModel.consumerList.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -42,21 +52,68 @@ fun UnreadMeter(navController: NavController, viewModel: ConsumerListViewModel =
             )
         }
     ) { paddingValues ->
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            modifier = Modifier.padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(consumers) { consumer ->
-                ListCard(
-                    label = consumer.consumerName,
-                    secondText = consumer.serviceAddress,
-                    thirdText = consumer.consumerAccountNumber.toString(),
-                    image = R.drawable.logo,
-                    icon = null,
-                    uniqueReadingRoute = Routes.readingdetails,
-                    navController = navController
-                )
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Loading...",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            error != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = error ?: "An error occurred",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            consumers.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No unread meters found",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.padding(paddingValues),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(consumers) { consumer ->
+                        ListCard(
+                            label = consumer.consumerName,
+                            secondText = consumer.serviceAddress,
+                            thirdText = consumer.consumerAccountNumber,
+                            image = R.drawable.logo,
+                            icon = null,
+                            uniqueReadingRoute = "${Routes.readingdetails}/${consumer.consumerAccountNumber}",
+                            navController = navController
+                        )
+                    }
+                }
             }
         }
     }
@@ -64,9 +121,13 @@ fun UnreadMeter(navController: NavController, viewModel: ConsumerListViewModel =
 
 //add logic if consumer HAS record/data for presentreading, amount, cubicmeterused, display here
 @Composable
-fun ReadMeter(navController: NavController, viewModel: ConsumerListViewModel = viewModel()){
-
-    val consumers by viewModel.consumerList.collectAsStateWithLifecycle()
+fun ReadMeter(
+    navController: NavController,
+    viewModel: ConsumerListViewModel = hiltViewModel()
+) {
+    val consumers by viewModel.readConsumers.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -76,30 +137,75 @@ fun ReadMeter(navController: NavController, viewModel: ConsumerListViewModel = v
                 pageTitle = "Read Meter",
                 actionIcon = null,
                 actionTitle = "",
-                onNavigationClick = {
-                    navController.popBackStack()
-                },
+                onNavigationClick = { navController.popBackStack() },
                 onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
         }
     ) { paddingValues ->
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            modifier = Modifier.padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(consumers) { consumer ->
-                ListCard(
-                    label = consumer.consumerName,
-                    secondText = consumer.serviceAddress,
-                    thirdText = consumer.consumerAccountNumber.toString(),
-                    image = R.drawable.logo,
-                    icon = null,
-                    uniqueReadingRoute = Routes.readingdetails,
-                    navController = navController
-                )
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Loading...",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            error != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = error ?: "An error occurred",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            consumers.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No read meters found",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.padding(paddingValues),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(consumers) { consumer ->
+                        ListCard(
+                            label = consumer.consumerName,
+                            secondText = consumer.serviceAddress,
+                            thirdText = consumer.consumerAccountNumber,
+                            image = R.drawable.logo,
+                            icon = null,
+                            uniqueReadingRoute = "${Routes.readingdetails}/${consumer.consumerAccountNumber}",
+                            navController = navController
+                        )
+                    }
+                }
             }
         }
     }
@@ -107,9 +213,13 @@ fun ReadMeter(navController: NavController, viewModel: ConsumerListViewModel = v
 
 //add logic if consumer HAS othercharges, display here
 @Composable
-fun PenaltyMeter(navController: NavController, viewModel: ConsumerListViewModel = viewModel()){
-
-    val consumers by viewModel.consumerList.collectAsStateWithLifecycle()
+fun PenaltyMeter(
+    navController: NavController,
+    viewModel: ConsumerListViewModel = hiltViewModel()
+) {
+    val consumers by viewModel.penaltyConsumers.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -119,30 +229,75 @@ fun PenaltyMeter(navController: NavController, viewModel: ConsumerListViewModel 
                 pageTitle = "Penalty Meter",
                 actionIcon = null,
                 actionTitle = "",
-                onNavigationClick = {
-                    navController.popBackStack()
-                },
+                onNavigationClick = { navController.popBackStack() },
                 onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
             )
         }
     ) { paddingValues ->
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            modifier = Modifier.padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(consumers) { consumer ->
-                ListCard(
-                    label = consumer.consumerName,
-                    secondText = consumer.serviceAddress,
-                    thirdText = consumer.consumerAccountNumber.toString(),
-                    image = R.drawable.logo,
-                    icon = null,
-                    uniqueReadingRoute = Routes.readingdetails,
-                    navController = navController
-                )
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Loading...",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            error != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = error ?: "An error occurred",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            consumers.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No penalty meters found",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.padding(paddingValues),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(consumers) { consumer ->
+                        ListCard(
+                            label = consumer.consumerName,
+                            secondText = consumer.serviceAddress,
+                            thirdText = "Penalty: ₱${String.format("%.2f", consumer.otherCharges)}",
+                            image = R.drawable.logo,
+                            icon = null,
+                            uniqueReadingRoute = "${Routes.readingdetails}/${consumer.consumerAccountNumber}",
+                            navController = navController
+                        )
+                    }
+                }
             }
         }
     }

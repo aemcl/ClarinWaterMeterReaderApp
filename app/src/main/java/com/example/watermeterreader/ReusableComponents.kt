@@ -23,9 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,12 +37,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -51,6 +58,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -81,14 +90,18 @@ fun OptionItem(
             Icon(
                 imageVector = iconRes,
                 contentDescription = null,
-                modifier = Modifier.padding(end = 20.dp).size(32.dp)
+                modifier = Modifier
+                    .padding(end = 20.dp)
+                    .size(32.dp)
             )
             Text(text = text, fontSize = 22.sp)
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            modifier = Modifier.padding(end = 8.dp).size(32.dp)
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .size(32.dp)
         )
     }
 }
@@ -228,7 +241,7 @@ fun InnerCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = clickableStatus){navController.navigate(cardRoute)}
+            .clickable(enabled = clickableStatus) { navController.navigate(cardRoute) }
             .heightIn(min = 0.dp, max = Dp.Infinity)
             .aspectRatio(1f),
         shape = RoundedCornerShape(15.dp),
@@ -334,7 +347,9 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                                 text = "${waterMeterDetails?.billingPeriodDayFrom}",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 70.sp,
-                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 5.dp).padding(start = 15.dp)
+                                modifier = Modifier
+                                    .padding(vertical = 2.dp, horizontal = 5.dp)
+                                    .padding(start = 15.dp)
                             )
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodMonthFrom ?: "January"}\n${waterMeterDetails?.billingPeriodYearFrom ?: "2025"}",
@@ -375,7 +390,9 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 70.sp,
-                                modifier = Modifier.padding(vertical = 2.dp, horizontal = 5.dp).padding(start = 15.dp)
+                                modifier = Modifier
+                                    .padding(vertical = 2.dp, horizontal = 5.dp)
+                                    .padding(start = 15.dp)
                             )
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodMonthTo}"+"\n"+"${waterMeterDetails?.billingPeriodYearTo}",
@@ -392,12 +409,26 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
     }
 }
 
-// Reusable ProfileLayout composable
+
+@Composable
+fun LoadingScreen(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+// Used in Settings and Profile
 @Composable
 fun SettingsProfileLayout(
     navController: NavController,
+    @DrawableRes profileImageRes: Int,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    var showImagePreviewDialog by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -450,7 +481,8 @@ fun SettingsProfileLayout(
         //Profile picture
         Box(
             modifier = Modifier
-                .fillMaxSize().padding(top = 98.dp),
+                .fillMaxSize()
+                .padding(top = 98.dp),
             contentAlignment = Alignment.TopCenter // Centers the child Box
         ) {
             // Outer Box for green border
@@ -467,10 +499,69 @@ fun SettingsProfileLayout(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.onSurface)
                         .align(Alignment.Center)
-                        .clickable { navController.navigate(Routes.profile) }
-                )
+                        .clickable { showImagePreviewDialog = true }
+                ){
+                    Image(
+                        painter = painterResource(id = R.drawable.user),
+                        contentDescription = "Logo"
+                    )
+                }
             }
         }
+    }
+    if (showImagePreviewDialog) {
+        ImagePreviewOverlay(
+            imageRes = profileImageRes,
+            onDismissRequest = { showImagePreviewDialog = false }
+        )
+    }
+}
 
+@Composable
+fun ImagePreviewOverlay(
+    @DrawableRes imageRes: Int,
+    onDismissRequest: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false) // Allow dialog to use full screen width
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.85f)) // Dark semi-transparent background
+                .clickable(onClick = onDismissRequest), // Dismiss by clicking background
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth(0.9f) // Image card takes 90% of screen width
+                    .aspectRatio(1f)    // Keep it square, adjust if your images are different
+                    .clickable(onClick = {}) // To prevent click through to the background dismiss
+            ) {
+                Box(contentAlignment = Alignment.Center) { // Center image within the card
+                    Image(
+                        painter = painterResource(id = imageRes),
+                        contentDescription = "Image Preview",
+                        contentScale = ContentScale.Fit, // Fit the image within the card bounds
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    // Close button at the top-right of the Card
+                    IconButton(
+                        onClick = onDismissRequest,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close Preview",
+                            tint = MaterialTheme.colorScheme.onSurface // Or a more contrasting color
+                        )
+                    }
+                }
+            }
+        }
     }
 }

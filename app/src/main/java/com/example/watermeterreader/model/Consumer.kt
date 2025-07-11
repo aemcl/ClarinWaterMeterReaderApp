@@ -1,15 +1,19 @@
 package com.example.watermeterreader.model
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.IgnoreExtraProperties
 
 @IgnoreExtraProperties
 data class Consumer(
-    //meter reading details of the consumer
-    val consumerAccountNumber: Int, //get this during application for waterworks
-    val meterSerialNumber: Int, // water Meter serial number
+    val consumerAccountNumber: String,
+    val meterSerialNumber: String,
     val consumerName: String,
     val serviceAddress: String,
     val consumerType: String,
-    val previousReading:  Int,
+
+    val otherCharges: Double,
+    val meterloan: Double,
+    var lastRecordedReading: Int,
+    var lastReadingDate: Timestamp? = null
 ){
-    constructor() : this(0, 0, "", "", "", 0)
+    constructor() : this("", "", "", "", "", 0.0, 0.0,0)
 }

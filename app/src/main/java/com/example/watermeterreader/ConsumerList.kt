@@ -1,21 +1,19 @@
 package com.example.watermeterreader
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Scaffold
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -50,8 +48,8 @@ fun ConsumerList(navController: NavController, viewModel: ConsumerListViewModel 
         ) {
             items(consumers) { consumer ->
                 ListCard(
-                    label = "${consumer.consumerName}",
-                    secondText = "${consumer.serviceAddress}",
+                    label = consumer.consumerName,
+                    secondText = consumer.serviceAddress,
                     thirdText = consumer.consumerAccountNumber.toString(),
                     image = R.drawable.logo,
                     icon = null,

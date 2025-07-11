@@ -1,18 +1,42 @@
 package com.example.watermeterreader.model
 
+import com.google.firebase.Timestamp
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
 data class WaterMeterDetailsData(
     // Billing period fields
-    val billingPeriodDayFrom: Int,
-    val billingPeriodMonthFrom: String,
-    val billingPeriodYearFrom: Int,
-    val billingPeriodDayTo: Int,
-    val billingPeriodMonthTo: String,
-    val billingPeriodYearTo: Int,
+    val billingPeriodFrom: Timestamp = Timestamp.now(),
+    val billingPeriodTo: Timestamp = Timestamp.now(),
 
-    val meterloan:  Float, // Meter loan fee (e.g., "₱80.00")
-    val otherCharges:  Float, // Penalty charge (e.g., "₱25.00")
-    val basicCharge:  Float,// Basic charge per cubic meter (e.g., "₱126.02"
-    val penaltyCharge:  Float,
+    val meterloanFee:  Double,
+    val penaltyCharge:  Double,
+
+    val rateResidential:  Double,
+    val rateCommercial:  Double,
+    val rateIndustrial:  Double,
+    val rateInstitutional:  Double,
+    val basicCharge:  Double,
 ){
-    constructor() : this(0, "", 0, 0, "", 0, 0f, 0f, 0f, 0f)
+    constructor() : this(Timestamp.now(),Timestamp.now(),0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+    // Computed properties for UI display
+    val billingPeriodDayFrom: Int
+        get() = Calendar.getInstance().apply { time = billingPeriodFrom.toDate() }.get(Calendar.DAY_OF_MONTH)
+
+    val billingPeriodMonthFrom: String
+        get() = SimpleDateFormat("MMMM", Locale.getDefault()).format(billingPeriodFrom.toDate())
+
+    val billingPeriodYearFrom: Int
+        get() = Calendar.getInstance().apply { time = billingPeriodFrom.toDate() }.get(Calendar.YEAR)
+
+    val billingPeriodDayTo: Int
+        get() = Calendar.getInstance().apply { time = billingPeriodTo.toDate() }.get(Calendar.DAY_OF_MONTH)
+
+    val billingPeriodMonthTo: String
+        get() = SimpleDateFormat("MMMM", Locale.getDefault()).format(billingPeriodTo.toDate())
+
+    val billingPeriodYearTo: Int
+        get() = Calendar.getInstance().apply { time = billingPeriodTo.toDate() }.get(Calendar.YEAR)
 }

@@ -9,8 +9,11 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ElectricMeter
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -32,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
@@ -39,10 +43,16 @@ import com.example.watermeterreader.pages.Notifications
 import com.example.watermeterreader.pages.Settings
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
+import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
 
 @Composable
-fun MainScreen(navController: NavController, authViewModel: AuthViewModel, userViewModel: UserViewModel) {
+fun MainScreen(
+    navController: NavController,
+    authViewModel: AuthViewModel,
+    userViewModel: UserViewModel,
+    meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
+) {
 
     val authState = authViewModel.authState.observeAsState()
 
@@ -96,7 +106,8 @@ fun MainScreen(navController: NavController, authViewModel: AuthViewModel, userV
     }
     var selectedIndex by selectedIndexState
     var showDropdownMenu by remember { mutableStateOf(false) }// dropdown menu visibility
-
+    var sortByLatest by remember { mutableStateOf(true) }
+    var showClearConfirmation by remember { mutableStateOf(false) }
     // Restore selectedIndex when popping back to MainScreen
     LaunchedEffect(navController) {
         navController.currentBackStackEntryFlow.collect { backStackEntry ->
@@ -147,16 +158,17 @@ fun MainScreen(navController: NavController, authViewModel: AuthViewModel, userV
                             onDismissRequest = { showDropdownMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Sort by Date") },
+                                text = { Text("Sort by Date ${if (sortByLatest) "(Latest)" else "(Oldest)"}") },
                                 onClick = {
-                                    // Implement sort logic (e.g., update History or Notifications data)
+                                    sortByLatest = !sortByLatest
+                                    meterReadingViewModel.sortReadingsByDate(sortByLatest)
                                     showDropdownMenu = false
                                 }
                             )
                             DropdownMenuItem(
                                 text = { Text("Clear All") },
                                 onClick = {
-                                    // Implement select logic
+                                    showClearConfirmation = true
                                     showDropdownMenu = false
                                 }
                             )
@@ -169,6 +181,32 @@ fun MainScreen(navController: NavController, authViewModel: AuthViewModel, userV
                                     }
                                 )
                             }
+                        }
+                        if (showClearConfirmation) {
+                            AlertDialog(
+                                onDismissRequest = { showClearConfirmation = false },
+                                title = { Text("Confirm Clear All") },
+                                text = { Text("Are you sure you want to delete all meter readings? This action cannot be undone.") },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            meterReadingViewModel.clearAllReadings()
+                                            showClearConfirmation = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                    ) {
+                                        Text("Delete")
+                                    }
+                                },
+                                dismissButton = {
+                                    Button(
+                                        onClick = { showClearConfirmation = false },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                    ) {
+                                        Text("Cancel")
+                                    }
+                                }
+                            )
                         }
                     }
                 }

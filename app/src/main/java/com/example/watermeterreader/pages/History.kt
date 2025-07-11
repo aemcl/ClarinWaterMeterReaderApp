@@ -1,7 +1,8 @@
 package com.example.watermeterreader.pages
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,11 +12,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -24,12 +33,22 @@ import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
 import com.example.watermeterreader.TopBar
 import com.example.watermeterreader.viewmodel.ConsumerListViewModel
+import com.example.watermeterreader.viewmodel.ConsumerViewModel
+import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
 
-//same logic to read meter
+@SuppressLint("DefaultLocale")
 @Composable
-fun History(navController: NavController, viewModel: ConsumerListViewModel = viewModel()){
-
-    val consumers by viewModel.consumerList.collectAsStateWithLifecycle()
+fun History(
+    navController: NavController,
+    consumerViewModel: ConsumerViewModel = hiltViewModel(),
+    meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
+){
+    val meterReadings by meterReadingViewModel.allMeterReadings.collectAsStateWithLifecycle()
+    var sortByLatest by remember { mutableStateOf(true) } // Default: sort by latest first
+    val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -48,22 +67,44 @@ fun History(navController: NavController, viewModel: ConsumerListViewModel = vie
             )
         }
     ) { paddingValues ->
+        // Handle empty state
+        if (meterReadings.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No meter readings found",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        } else {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             modifier = Modifier.padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            items(consumers) { consumer ->
+            val sortedReadings = if (sortByLatest) {
+                meterReadings.sortedByDescending { it.readingDate }
+            } else {
+                meterReadings.sortedBy { it.readingDate }
+            }
+            items(sortedReadings) { readings ->
                 ListCard(
-                    label = consumer.consumerName,
-                    secondText = consumer.serviceAddress,
-                    thirdText = consumer.consumerAccountNumber.toString(),
-                    image = R.drawable.logo,
+                    label = readings.consumerName,
+                    secondText = "Reading: ${readings.presentReading} (Date: ${dateFormat.format(readings.readingDate.toDate())})",
+                    thirdText ="Amount: ₱${String.format("%.2f", readings.amount)}",
+                    image = R.drawable.user,
                     icon = null,
-                    uniqueReadingRoute = Routes.readingdetails,
+                    uniqueReadingRoute = "${Routes.readingdetails}/${readings.consumerAccountNumber}",
                     navController = navController
                 )
             }
+        }
         }
     }
 }
