@@ -1,5 +1,6 @@
 package com.example.watermeterreader
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,11 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.viewmodel.ConsumerListViewModel
 
-//add logic if consumer HAS NO record/data for presentreading, amount, cubicmeterused, display here
 @Composable
 fun UnreadMeter(
     navController: NavController,
@@ -33,7 +32,7 @@ fun UnreadMeter(
 ){
     val isLoading by consumerListViewModel.isLoading.collectAsStateWithLifecycle()
     val error by consumerListViewModel.error.collectAsStateWithLifecycle()
-    val consumers by consumerListViewModel.consumerList.collectAsStateWithLifecycle()
+    val unreadConsumers by consumerListViewModel.unreadConsumers.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -82,7 +81,7 @@ fun UnreadMeter(
                     )
                 }
             }
-            consumers.isEmpty() -> {
+            unreadConsumers.isEmpty() -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -102,7 +101,7 @@ fun UnreadMeter(
                     modifier = Modifier.padding(paddingValues),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(consumers) { consumer ->
+                    items(unreadConsumers) { consumer ->
                         ListCard(
                             label = consumer.consumerName,
                             secondText = consumer.serviceAddress,
@@ -119,15 +118,14 @@ fun UnreadMeter(
     }
 }
 
-//add logic if consumer HAS record/data for presentreading, amount, cubicmeterused, display here
 @Composable
 fun ReadMeter(
     navController: NavController,
-    viewModel: ConsumerListViewModel = hiltViewModel()
+    consumerListViewModel: ConsumerListViewModel = hiltViewModel()
 ) {
-    val consumers by viewModel.readConsumers.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
+    val consumers by consumerListViewModel.readConsumers.collectAsStateWithLifecycle()
+    val isLoading by consumerListViewModel.isLoading.collectAsStateWithLifecycle()
+    val error by consumerListViewModel.error.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -211,15 +209,15 @@ fun ReadMeter(
     }
 }
 
-//add logic if consumer HAS othercharges, display here
+@SuppressLint("DefaultLocale")
 @Composable
 fun PenaltyMeter(
     navController: NavController,
-    viewModel: ConsumerListViewModel = hiltViewModel()
+    consumerListViewModel: ConsumerListViewModel = hiltViewModel()
 ) {
-    val consumers by viewModel.penaltyConsumers.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
+    val consumers by consumerListViewModel.penaltyConsumers.collectAsStateWithLifecycle()
+    val isLoading by consumerListViewModel.isLoading.collectAsStateWithLifecycle()
+    val error by consumerListViewModel.error.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

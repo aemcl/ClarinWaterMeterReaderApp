@@ -10,6 +10,7 @@ object Routes {
     var resetpassword = "resetpassword"
     var changepassword = "changepassword"
     var changepasswordconfirm = "changepasswordconfirm"
+    var changepasswordform = "changepasswordform"
 
     var home = "home"
     var settings = "settings"

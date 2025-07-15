@@ -2,6 +2,7 @@ package com.example.watermeterreader
 
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
+import com.example.watermeterreader.room.MeterReadingDAO
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -37,7 +38,11 @@ object FirebaseModule {
 
     @Provides
     @Singleton
-    fun provideMeterReadingRepository(firestore: FirebaseFirestore): MeterReadingRepository {
-        return MeterReadingRepository(firestore)
+    fun provideMeterReadingRepository(
+        firestore: FirebaseFirestore,
+        localDao: MeterReadingDAO // Add the localDao parameter here
+    ): MeterReadingRepository {
+        // Now pass localDao to the MeterReadingRepository constructor
+        return MeterReadingRepository(firestore, localDao)
     }
 }

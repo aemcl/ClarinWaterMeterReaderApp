@@ -3,13 +3,18 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.gms.google.services)
-    id("kotlin-kapt") // Required for annotation processing
     id("com.google.dagger.hilt.android")
+    id("androidx.room")
+    id("com.google.devtools.ksp")
 }
 
 android {
     namespace = "com.example.watermeterreader"
     compileSdk = 35
+
+    room {
+        schemaDirectory("$projectDir/schemas")
+    }
 
     defaultConfig {
         applicationId = "com.example.watermeterreader"
@@ -46,7 +51,6 @@ android {
 dependencies {
     implementation (libs.androidx.lifecycle.viewmodel.compose)
     implementation (libs.androidx.lifecycle.runtime.compose)
-
     implementation(libs.androidx.navigation.compose)
 
     //Material 3 Icon
@@ -80,17 +84,21 @@ dependencies {
 
     // Import the BoM for the Firebase platform
     implementation (platform(libs.firebase.bom))
-
     implementation (libs.google.firebase.auth)
     implementation (libs.google.firebase.firestore)
-
+    implementation (libs.firebase.firestore.ktx)
     implementation(libs.androidx.runtime.livedata)
 
-
-    implementation(libs.kotlinx.coroutines.play.services) // Check for the latest version
-
+    implementation(libs.kotlinx.coroutines.play.services)
     // Hilt Core
-    implementation("com.google.dagger:hilt-android:2.56.2") // Check for the latest version
-    kapt("com.google.dagger:hilt-compiler:2.56.2")
-    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation (libs.escpos.thermalprinter.android)
+    ksp(libs.hilt.compiler)
+
+    val room_version = "2.6.1" // Use the latest stable version
+    implementation("androidx.room:room-runtime:$room_version")
+    implementation("androidx.room:room-ktx:$room_version") // Optional, for coroutines support
+    ksp("androidx.room:room-compiler:$room_version") // Use ksp for the compiler
+
 }

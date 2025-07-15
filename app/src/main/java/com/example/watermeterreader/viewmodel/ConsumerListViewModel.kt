@@ -8,10 +8,7 @@ import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.model.UserData
 import com.example.watermeterreader.model.WaterMeterDetailsData
 import com.example.watermeterreader.repository.UserRepository
-import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.firestore
-import com.google.firebase.firestore.toObjects
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +22,7 @@ class ConsumerListViewModel @Inject constructor(
     private val db: FirebaseFirestore,
     private val userRepository: UserRepository
 ) : ViewModel() {
+
     private val _consumerList = MutableStateFlow<List<Consumer>>(emptyList())
     val consumerList: StateFlow<List<Consumer>> = _consumerList.asStateFlow()
 
@@ -43,7 +41,6 @@ class ConsumerListViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    // To hold the current user data observed from UserRepository
     private val _currentUserData = MutableStateFlow<UserData?>(null)
 
     init {
@@ -51,16 +48,8 @@ class ConsumerListViewModel @Inject constructor(
     }
     private fun observeCurrentUserAndFetchConsumers() {
         viewModelScope.launch {
-            // Option 1: Collect user data changes from UserRepository
-            // This is useful if user data can change while this ViewModel is active
-            // However, your UserViewModel fetches once on init.
-            // Let's assume for ConsumerListViewModel, we need the current user data
-            // at the time of its initialization or when explicitly refreshed.
-
-            // Get the current user's email
             val userEmail = userRepository.getCurrentUserEmail()
             if (userEmail != null) {
-                // Fetch user data directly using the repository
                 val userResult = userRepository.fetchUserDataByEmail(userEmail)
                 userResult.fold(
                     onSuccess = { userData ->
@@ -90,13 +79,9 @@ class ConsumerListViewModel @Inject constructor(
         }
     }
 
-    // You might need a way to refresh if user logs in/out while this screen is visible
-    // or if UserViewModel re-fetches user data and this VM needs to react.
-    // For now, this focuses on the initial fetch.
-    fun refreshUserDataAndConsumers() {
+    fun refreshConsumers() {
         observeCurrentUserAndFetchConsumers()
     }
-
 
     private fun clearConsumerLists() {
         _consumerList.value = emptyList()
@@ -105,18 +90,18 @@ class ConsumerListViewModel @Inject constructor(
         _penaltyConsumers.value = emptyList()
     }
 
-
-    private fun fetchConsumers(areaOffice: String) {
+    fun fetchConsumers(meterReaderAreaOffice: String) {
         _isLoading.value = true
         viewModelScope.launch {
             try {
                 val consumerSnapshot = db.collection("consumers")
-                    .whereEqualTo("areaOffice", areaOffice)
+                    .whereEqualTo("serviceAddress", meterReaderAreaOffice)
                     .get()
                     .await()
-                val consumers = consumerSnapshot.toObjects(Consumer::class.java)
-                _consumerList.value = consumers
-                updateFilteredLists(consumers, areaOffice)
+                val consumersInAreaOffice = consumerSnapshot.toObjects(Consumer::class.java)
+                Log.d("ConsumerListViewModel", "Fetched ${consumersInAreaOffice.size} total consumers.")
+                _consumerList.value = consumersInAreaOffice
+                updateFilteredLists(consumersInAreaOffice, meterReaderAreaOffice)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to fetch consumers"
                 clearConsumerLists()
@@ -126,11 +111,9 @@ class ConsumerListViewModel @Inject constructor(
         }
     }
 
-    private suspend fun updateFilteredLists(consumers: List<Consumer>, areaOffice: String) {
-        // This part needs access to billingPeriodFrom and billingPeriodTo
-        // Consider if these details should also come from a repository or be passed
+    private suspend fun updateFilteredLists(allConsumersInArea: List<Consumer>, meterReaderAreaOffice: String) {
         val waterMeterDetailsSnapshot = db.collection("waterMeterDetails")
-            .document("VGidpT3dQEvPJmOw3U5n") // Be careful with hardcoded document IDs
+            .document("VGidpT3dQEvPJmOw3U5n")
             .get()
             .await()
         val waterMeterDetails = waterMeterDetailsSnapshot.toObject(WaterMeterDetailsData::class.java)
@@ -142,14 +125,16 @@ class ConsumerListViewModel @Inject constructor(
         val billingPeriodFrom = waterMeterDetails.billingPeriodFrom
         val billingPeriodTo = waterMeterDetails.billingPeriodTo
 
+        Log.d("ConsumerListViewModel", "updateFilteredLists - Billing Period From: $billingPeriodFrom, To: $billingPeriodTo")
+
         val unread = mutableListOf<Consumer>()
         val read = mutableListOf<Consumer>()
         val penalty = mutableListOf<Consumer>()
 
-        consumers.forEach { consumer ->
-            // Check if consumer serviceAddress *matches* (not contains, if it's an exact field) the areaOffice from user data
-            // If areaOffice is a sub-string, then 'contains' is fine.
-            if (consumer.serviceAddress.equals(areaOffice, ignoreCase = true) || consumer.serviceAddress.contains(areaOffice, ignoreCase = true)) {
+        Log.d("ConsumerListViewModel", "updateFilteredLists - Processing ${allConsumersInArea.size} consumers for area: $meterReaderAreaOffice")
+
+        allConsumersInArea.forEach { consumer ->
+            if (consumer.serviceAddress.contains(meterReaderAreaOffice, ignoreCase = true) || consumer.serviceAddress.contains(meterReaderAreaOffice, ignoreCase = true)) {
                 val readingsSnapshot = db.collection("meterReadings")
                     .whereEqualTo("consumerAccountNumber", consumer.consumerAccountNumber)
                     .whereGreaterThanOrEqualTo("readingDate", billingPeriodFrom)
@@ -157,13 +142,15 @@ class ConsumerListViewModel @Inject constructor(
                     .get()
                     .await()
                 val readings = readingsSnapshot.toObjects(MeterReadingData::class.java)
+                Log.d("ConsumerListViewModel", "updateFilteredLists - Found ${readings.size} readings for ${consumer.consumerAccountNumber}")
 
                 if (readings.isEmpty()) {
+                    Log.d("ConsumerListViewModel", "updateFilteredLists - Adding ${consumer.consumerAccountNumber} to UNREAD")
                     unread.add(consumer)
                 } else {
+                    Log.d("ConsumerListViewModel", "updateFilteredLists - Adding ${consumer.consumerAccountNumber} to READ")
                     read.add(consumer)
                 }
-
                 if (consumer.otherCharges > 0) {
                     penalty.add(consumer)
                 }

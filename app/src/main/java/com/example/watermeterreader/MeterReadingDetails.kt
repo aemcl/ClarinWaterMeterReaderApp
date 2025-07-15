@@ -1,9 +1,11 @@
 package com.example.watermeterreader
 
-import HtmlPrintDocumentAdapter
 import android.annotation.SuppressLint
-import android.content.Context
-import android.print.PrintManager
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,11 +27,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,13 +42,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @SuppressLint("DefaultLocale")
 @Composable
@@ -52,23 +61,28 @@ fun MeterReadingDetails(
     consumerViewModel: ConsumerViewModel = hiltViewModel(),
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
+    userViewModel: UserViewModel = hiltViewModel(),
     consumerAccountNumber: String
 ) {
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val meterReading by meterReadingViewModel.currentMeterReadingDetails.collectAsStateWithLifecycle()
+    val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
+    val currentUserData by userViewModel.userData.collectAsStateWithLifecycle()
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    // Inside MeterReadingDetails composable
-
-// ... other states (consumer, meterReading, etc.)
-    val context = LocalContext.current // If not already defined
-
-    var showPrintStatusDialog by remember { mutableStateOf(false) }
+    var showPrintDialog by remember { mutableStateOf(false) }
     var printStatusMessage by remember { mutableStateOf("") }
-    var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) } // null: in progress, true: success, false: error
+    var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+
+    // Request Bluetooth permissions
+    RequestBluetoothPermissions()
+
+    // Fetch data
     LaunchedEffect(consumerAccountNumber) {
         if (consumerAccountNumber.isBlank()) {
             errorMessage = "Invalid account number provided."
@@ -78,15 +92,27 @@ fun MeterReadingDetails(
 
         isLoading = true
         consumerViewModel.searchConsumerByAccountNumber(consumerAccountNumber) { success ->
-            if (!success) {
-                errorMessage = "Consumer not found for account number: $consumerAccountNumber"
-                isLoading = false
-            } else {
+            if (success) {
                 meterReadingViewModel.fetchLatestReadingDetailsForConsumer(consumerAccountNumber)
                 waterMeterDetailsViewModel.getWaterMeterDetailsByID()
-                isLoading = false
+            } else {
+                errorMessage = "Consumer not found for account number: $consumerAccountNumber"
             }
+            isLoading = false
         }
+    }
+    // Print dialog
+    if (showPrintDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrintDialog = false },
+            title = { Text(if (isPrintingSuccess == true) "Print Success" else "Print Error") },
+            text = { Text(printStatusMessage) },
+            confirmButton = {
+                TextButton(onClick = { showPrintDialog = false }) {
+                    Text("OK")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -138,18 +164,19 @@ fun MeterReadingDetails(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    DetailItem("Meter Serial Number:", consumer?.meterSerialNumber?: "N/A", MaterialTheme.colorScheme.onSurface)
+                    DetailItem("Meter Serial Number:", consumer?.meterSerialNumber ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Account Number:", consumer?.consumerAccountNumber ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Consumer Name:", consumer?.consumerName ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Service Address:", consumer?.serviceAddress ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     Text("\n")
-                    DetailItem("Meter Loan:", consumer?.meterloan ?.toString()?: "N/A", MaterialTheme.colorScheme.onSurface)
+                    DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Previous Reading:", meterReading?.previousReading?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Present Reading:", meterReading?.presentReading?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Cubic Meter Used:", meterReading?.cubicMeterUsed?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     DetailItem("Rate Applied (₱/m³):", "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}", MaterialTheme.colorScheme.onSurface)
+                    DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A", MaterialTheme.colorScheme.onSurface)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -157,7 +184,7 @@ fun MeterReadingDetails(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            "Current Amount Due: ₱ ",
+                            "Current Amount Due: ₱",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(vertical = 45.dp)
@@ -175,71 +202,26 @@ fun MeterReadingDetails(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         Button(
-                            onClick = { navController.navigate(Routes.seebill) },
+                            onClick = { navController.navigate("${Routes.seebill}/$consumerAccountNumber") },
                             colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary)
                         ) {
                             Text("See Bill", fontSize = 20.sp)
                         }
                         Button(
-                            onClick = { if (consumer != null && meterReading != null) {
-                                showPrintStatusDialog = true
-                                printStatusMessage = "Preparing to print..."
-                                isPrintingSuccess = null // Start in loading state
-
-                                // Simulate printing process (replace with actual printing logic)
-                                // For the HtmlPrintDocumentAdapter, the system UI appears
-                                // so this dialog might be shown briefly before that.
-                                // Or, you might show it AFTER the system print UI is dismissed.
-                                // For this example, let's assume direct control or a brief status.
-                                // Inside your Print Button's onClick:
-                                val jobName = "WaterMeterReceipt_${consumer?.consumerAccountNumber}"
-                                val htmlContent = generateReceiptHtml(consumer, meterReading)
-
-                                // VERY IMPORTANT: Log the HTML content
-                                android.util.Log.d("PrintDebug", "HTML Content to Print: $htmlContent") // Use Logcat to view this
-
-                                // Ensure htmlContent is NOT empty or just "<html></html>" before proceeding
-                                if (htmlContent.isBlank() || htmlContent.length < 30) { // Arbitrary small length check
-                                    android.util.Log.e("PrintDebug", "HTML content is empty or too short!")
-                                    printStatusMessage = "Error: Cannot print empty receipt."
-                                    isPrintingSuccess = false
-                                    showPrintStatusDialog = true
-                                    return@Button // Stop here if HTML is bad
+                            onClick = {
+                                coroutineScope.launch {
+                                    printReceipt(
+                                        context = context,
+                                        consumer = consumer!!,
+                                        meterReading = meterReading!!,
+                                        waterMeterDetails = waterMeterDetails,
+                                        onResult = { success, message ->
+                                            printStatusMessage = message
+                                            isPrintingSuccess = success
+                                            showPrintDialog = true
+                                        }
+                                    )
                                 }
-
-                                val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
-                                val printAdapter = HtmlPrintDocumentAdapter(context, jobName, htmlContent)
-
-                                try {
-                                    printManager?.print(jobName, printAdapter, null)
-                                    // The system print dialog will appear here.
-                                    // To show success/error *after* that, you'd need callbacks from your PrintDocumentAdapter
-                                    // or a way to know when the system dialog is dismissed.
-                                    // For simplicity, we'll assume an immediate (simulated) result for this dialog example.
-
-                                    // SIMULATED RESULT (Actual result depends on print framework interaction)
-                                    // In a real scenario, onFinish or error callbacks in PrintDocumentAdapter
-                                    // would update these states.
-                                    kotlinx.coroutines.MainScope().launch { // Use a proper coroutine scope
-                                        kotlinx.coroutines.delay(1000) // Simulate delay for system print dialog
-                                        // This is a placeholder. Real status update is more complex.
-                                        // The PrintManager.print() itself doesn't give a direct synchronous result.
-                                        // You might show "Print job sent to system." and then dismiss.
-                                        printStatusMessage = "Print job sent to system."
-                                        isPrintingSuccess = true
-                                        // showPrintStatusDialog can remain true to show the "OK" button
-                                    }
-
-                                } catch (e: Exception) {
-                                    printStatusMessage = "Error: ${e.localizedMessage ?: "Could not start print job."}"
-                                    isPrintingSuccess = false
-                                    // showPrintStatusDialog can remain true to show the "OK" button
-                                }
-
-                            } else {
-                                // Show a message that data is not available for printing
-                                android.widget.Toast.makeText(context, "Receipt data not available.", android.widget.Toast.LENGTH_SHORT).show()
-                            }
                             }
                         ) {
                             Row(
@@ -259,41 +241,64 @@ fun MeterReadingDetails(
             }
         }
     }
-    // Call the dialog composable (typically at the end of the Scaffold's content lambda or outside it if preferred)
-    PrintingStatusDialog(
-        showDialog = showPrintStatusDialog,
-        statusMessage = printStatusMessage,
-        isSuccess = isPrintingSuccess,
-        onDismiss = {
-            showPrintStatusDialog = false
-            // Reset states if needed when dialog is dismissed
-            isPrintingSuccess = null
-            printStatusMessage = ""
-        }
-    )
 }
+@Composable
+fun RequestBluetoothPermissions(
+    onPermissionsResult: (Boolean) -> Unit = {} // Callback to notify parent composable
+) {
+    val context = LocalContext.current
+    var showPermissionDeniedDialog by remember { mutableStateOf(false) }
 
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions.all { it.value }) {
+            onPermissionsResult(true)
+            Toast.makeText(context, "Bluetooth permissions granted", Toast.LENGTH_SHORT).show()
+        } else {
+            showPermissionDeniedDialog = true
+            onPermissionsResult(false)
+        }
+    }
 
-fun generateReceiptHtml(consumerData: Any?, readingData: Any?): String {
-    val basicHtml = """
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Test Receipt</title>
-            <style>
-                body { font-family: sans-serif; font-size: 20px; margin: 20px; }
-                h1 { color: blue; }
-                p { color: green; }
-            </style>
-        </head>
-        <body>
-            <h1>Simple Test Print</h1>
-            <p>If you see this, the basic HTML to PDF is working.</p>
-            <p>Consumer Data: ${consumerData?.toString()}</p>
-            <p>Reading Data: ${readingData?.toString()}</p>
-        </body>
-        </html>
-    """.trimIndent()
-    android.util.Log.d("PrintDebug", "Using BASIC HTML: $basicHtml")
-    return basicHtml
+    // Permission dialog
+    if (showPermissionDeniedDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDeniedDialog = false },
+            title = { Text("Permissions Required") },
+            text = { Text("This app needs Bluetooth permissions to print receipts. Please grant them in Settings.") },
+            confirmButton = {
+                TextButton(onClick = { showPermissionDeniedDialog = false }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(
+                android.Manifest.permission.BLUETOOTH,
+                android.Manifest.permission.BLUETOOTH_ADMIN,
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_SCAN
+            )
+        } else {
+            arrayOf(
+                android.Manifest.permission.BLUETOOTH,
+                android.Manifest.permission.BLUETOOTH_ADMIN
+            )
+        }
+
+        // Only request permissions that haven't been granted
+        val permissionsToRequest = permissions.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+
+        if (permissionsToRequest.isNotEmpty()) {
+            launcher.launch(permissionsToRequest)
+        } else {
+            onPermissionsResult(true)
+        }
+    }
 }

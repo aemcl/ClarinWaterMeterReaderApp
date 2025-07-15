@@ -21,7 +21,6 @@ data class WaterMeterDetailsData(
 ){
     constructor() : this(Timestamp.now(),Timestamp.now(),0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
-    // Computed properties for UI display
     val billingPeriodDayFrom: Int
         get() = Calendar.getInstance().apply { time = billingPeriodFrom.toDate() }.get(Calendar.DAY_OF_MONTH)
 

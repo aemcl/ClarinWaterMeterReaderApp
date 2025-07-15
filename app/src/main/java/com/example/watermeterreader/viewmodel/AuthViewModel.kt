@@ -61,17 +61,17 @@ class AuthViewModel @Inject constructor(
             _authState.value = AuthState.Error("Email and Password cannot be empty")
             return
         }
-        _authState.value= AuthState.Loading     //loading first before login
+        _authState.value= AuthState.Loading
         firebaseAuth.signInWithEmailAndPassword(email,password)
             .addOnCompleteListener { task ->
                 if (task.isSuccessful){
-                    _authState.value = AuthState.Authenticated //Successful Log in
+                    _authState.value = AuthState.Authenticated
                     viewModelScope.launch {
                         val currentEmail = userRepository.getCurrentUserEmail()
                         if (currentEmail != null) {
-                            val result: Result<UserData?> = userRepository.fetchUserDataByEmail(currentEmail) // Explicit type for clarity
+                            val result: Result<UserData?> = userRepository.fetchUserDataByEmail(currentEmail)
                             if (result.isFailure) {
-                                val exception = result.exceptionOrNull() // Get the exception safely
+                                val exception = result.exceptionOrNull()
                                 _authState.value = AuthState.Error("Failed to fetch user data: ${exception?.message ?: "Unknown error"}")
                                 Log.e("AuthViewModel", "Failed to fetch user data after login", exception)
                             }

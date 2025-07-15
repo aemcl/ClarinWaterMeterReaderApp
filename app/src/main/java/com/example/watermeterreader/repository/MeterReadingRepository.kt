@@ -1,17 +1,19 @@
+//for connection to firebase and local database
 package com.example.watermeterreader.repository
 
 import android.util.Log
 import com.example.watermeterreader.model.MeterReadingData
-import com.google.firebase.Timestamp
+import com.example.watermeterreader.room.MeterReadingDAO
+import com.example.watermeterreader.room.toLocalMeterReadingData
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.Result
 
 @Singleton
 class MeterReadingRepository @Inject constructor(
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val localDao: MeterReadingDAO,
 ) {
     private val readingsCollection = firestore.collection("meterReadings")
     private val consumersCollection = firestore.collection("consumers")
@@ -21,29 +23,76 @@ class MeterReadingRepository @Inject constructor(
         consumerDocumentId: String,
         newLastRecordedReadingForConsumer: Int
     ): Result<MeterReadingData> {
-        return try {
-            val savedData = firestore.runTransaction { transaction ->
+        val localReading = meterReadingData.toLocalMeterReadingData(isSynced = false)
+        val localId = localDao.insertReading(localReading)
+
+        try {
+            val savedDataFromFirestore = firestore.runTransaction { transaction ->
                 val newReadingRef = readingsCollection.document()
-                val finalReadingDataWithId = meterReadingData.copy(readingID = newReadingRef.id)
-                transaction.set(newReadingRef, finalReadingDataWithId)
+                val finalReadingDataWithFirestoreId = meterReadingData.copy(readingID = newReadingRef.id)
+                transaction.set(newReadingRef, finalReadingDataWithFirestoreId)
 
                 val consumerRef = consumersCollection.document(consumerDocumentId)
                 transaction.update(
                     consumerRef,
                     mapOf(
                         "lastRecordedReading" to newLastRecordedReadingForConsumer,
-                        "lastReadingDate" to Timestamp.now()
+                        "lastReadingDate" to finalReadingDataWithFirestoreId.readingDate // Use timestamp from synced data
                     )
                 )
-                finalReadingDataWithId
+                finalReadingDataWithFirestoreId
             }.await()
 
-            Log.d("MeterReadingRepository", "Transaction successful for reading: ${savedData.readingID}")
-            Result.success(savedData)
+            localDao.markReadingAsSynced(localId.toInt(), savedDataFromFirestore.readingID)
+            Log.d("MeterReadingRepository", "Reading saved locally and synced to Firestore: ${savedDataFromFirestore.readingID}")
+            return Result.success(savedDataFromFirestore)
         } catch (e: Exception) {
-            Log.e("MeterReadingRepository", "Transaction failed", e)
-            Result.failure(e)
+            Log.e("MeterReadingRepository", "Saved locally, but Firestore sync failed. Will sync later.", e)
+            return Result.success(meterReadingData.copy(readingID = "")) // Indicate not fully synced yet
         }
+    }
+
+    suspend fun syncOfflineReadings(): Result<Unit> {
+        // if (!isOnline()) return Result.failure(Exception("No internet connection"))
+
+        val unsyncedReadings = localDao.getUnsyncedReadings()
+        if (unsyncedReadings.isEmpty()) {
+            Log.d("MeterReadingRepository", "No readings to sync.")
+            return Result.success(Unit)
+        }
+
+        Log.d("MeterReadingRepository", "Attempting to sync ${unsyncedReadings.size} readings.")
+        var allSuccessful = true
+        for (localReading in unsyncedReadings) {
+            try {
+                val meterReadingForUpload = localReading.toMeterReadingData()
+
+                val newReadingRef = readingsCollection.document() // Generate new ID for Firestore
+                val finalReadingDataWithFirestoreId = meterReadingForUpload.copy(readingID = newReadingRef.id)
+
+                firestore.runTransaction { transaction ->
+                    transaction.set(newReadingRef, finalReadingDataWithFirestoreId)
+
+                    val consumerRef = consumersCollection.document(meterReadingForUpload.consumerAccountNumber) // Assuming account number is doc ID
+                    transaction.update(
+                        consumerRef,
+                        mapOf(
+                            "lastRecordedReading" to meterReadingForUpload.presentReading,
+                            "lastReadingDate" to meterReadingForUpload.readingDate
+                        )
+                    )
+                }.await()
+
+
+                localDao.markReadingAsSynced(localReading.id, newReadingRef.id)
+                Log.d("MeterReadingRepository", "Successfully synced local reading ID ${localReading.id} to Firestore ID ${newReadingRef.id}")
+
+            } catch (e: Exception) {
+                Log.e("MeterReadingRepository", "Error syncing local reading ID ${localReading.id}", e)
+                allSuccessful = false
+            }
+        }
+        return if (allSuccessful) Result.success(Unit) else Result.failure(Exception("Some readings failed to sync."))
     }
 
     suspend fun getReadingsForConsumer(consumerAccountNumber: String): Result<List<MeterReadingData>> {
@@ -61,24 +110,17 @@ class MeterReadingRepository @Inject constructor(
         }
     }
 
-    // Fetch all meter readings
     suspend fun getAllReadings(): Result<List<MeterReadingData>> {
         return try {
-            val querySnapshot = readingsCollection
-                .orderBy("readingDate", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .get()
-                .await()
-
-            val readings = querySnapshot.toObjects(MeterReadingData::class.java)
-            Log.d("MeterReadingRepository", "Fetched ${readings.size} readings")
-            Result.success(readings)
+            val localReadings = localDao.getAllLocalReadings().map { it.toMeterReadingData(it.readingID) }
+            Log.d("MeterReadingRepository", "Fetched ${localReadings.size} readings from local DB")
+            Result.success(localReadings)
         } catch (e: Exception) {
-            Log.e("MeterReadingRepository", "Error fetching all readings", e)
+            Log.e("MeterReadingRepository", "Error fetching all readings from local DB", e)
             Result.failure(e)
         }
     }
 
-    // Delete all meter readings
     suspend fun deleteAllReadings(): Result<Unit> {
         return try {
             val querySnapshot = readingsCollection.get().await()

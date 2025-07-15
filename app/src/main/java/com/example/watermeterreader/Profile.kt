@@ -7,18 +7,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.watermeterreader.viewmodel.UserViewModel
-import androidx.compose.runtime.getValue
 
 @Composable
 fun Profile(navController: NavController, viewModel: UserViewModel){
 
     val userData by viewModel.userData.collectAsState()
-    val isLoading by viewModel.isLoading.observeAsState()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit){
         viewModel.fetchCurrentUserData()

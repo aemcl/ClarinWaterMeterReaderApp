@@ -79,7 +79,7 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
         Spacer(modifier = Modifier.height(30.dp))
 
         Text(
-            text = "CLARIN WATERWORKS SYSTEM",//APP NAME
+            text = "CLARIN WATERWORKS SYSTEM",
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold
         )

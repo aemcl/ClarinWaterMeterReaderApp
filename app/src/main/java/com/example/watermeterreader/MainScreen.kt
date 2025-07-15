@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +56,7 @@ fun MainScreen(
 ) {
 
     val authState = authViewModel.authState.observeAsState()
+    val unreadNotificationCount by meterReadingViewModel.unreadNotificationCount.collectAsState()
 
     LaunchedEffect(authState.value) {
         when(authState.value){
@@ -62,6 +64,15 @@ fun MainScreen(
             else -> Unit
         }
     }
+
+//    LaunchedEffect(authState.value) {
+//        when (authState.value) {
+//            is AuthState.Unauthenticated -> navController.navigate(Routes.login) {
+//                popUpTo(Routes.mainscreen) { inclusive = true } // Clear backstack
+//            }
+//            else -> Unit
+//        }
+//    }
 
     val navItemList = listOf(
         NavItem(
@@ -83,7 +94,7 @@ fun MainScreen(
         NavItem(
             label = "Notifications",
             icon = Icons.Default.Notifications,
-            badgeCount = 10,
+            badgeCount = unreadNotificationCount,
             route = Routes.notifications,
             topBarNavIcon = null,
             topBarActionIcon = Icons.Filled.MoreHoriz,
@@ -161,7 +172,8 @@ fun MainScreen(
                                 text = { Text("Sort by Date ${if (sortByLatest) "(Latest)" else "(Oldest)"}") },
                                 onClick = {
                                     sortByLatest = !sortByLatest
-                                    meterReadingViewModel.sortReadingsByDate(sortByLatest)
+                                    // TODO: Implement sorting in ViewModel based on selected screen (History or Notifications)
+                                    // meterReadingViewModel.sortItems(selectedIndex, sortByLatest)
                                     showDropdownMenu = false
                                 }
                             )
@@ -177,6 +189,7 @@ fun MainScreen(
                                     text = { Text("Mark All as Read") },
                                     onClick = {
                                         // Implement mark all as read logic
+                                        meterReadingViewModel.markAllNotificationsAsRead()
                                         showDropdownMenu = false
                                     }
                                 )
@@ -186,11 +199,17 @@ fun MainScreen(
                             AlertDialog(
                                 onDismissRequest = { showClearConfirmation = false },
                                 title = { Text("Confirm Clear All") },
-                                text = { Text("Are you sure you want to delete all meter readings? This action cannot be undone.") },
+                                text = {
+                                    val itemType = if (selectedIndex == 1) "history items" else "notifications"
+                                    Text("Are you sure you want to delete all meter readings? This action cannot be undone.") },
                                 confirmButton = {
                                     Button(
                                         onClick = {
-                                            meterReadingViewModel.clearAllReadings()
+                                            if (selectedIndex == 1) {
+                                                 meterReadingViewModel.clearAllReadings()
+                                            } else if (selectedIndex == 2) {
+                                                meterReadingViewModel.clearAllNotifications()
+                                            }
                                             showClearConfirmation = false
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -230,7 +249,8 @@ fun MainScreen(
             selectedIndex = selectedIndex,
             navController = navController,
             onNavigateToHome = { selectedIndex = 0 },
-            authViewModel, userViewModel
+            authViewModel, userViewModel,
+            meterReadingViewModel = meterReadingViewModel
         )
     }
 }
@@ -299,12 +319,13 @@ fun ContentScreen(
     navController: NavController,
     onNavigateToHome: () -> Unit,
     authViewModel: AuthViewModel,
-    userViewModel: UserViewModel
+    userViewModel: UserViewModel,
+    meterReadingViewModel: MeterReadingViewModel
 ) {
     when (selectedIndex) {
         0 -> Home(navController)
         1 -> History(navController)
-        2 -> Notifications(navController)
+        2 -> Notifications(navController, meterReadingViewModel)
         3 -> Settings(navController, authViewModel, userViewModel)
     }
 }

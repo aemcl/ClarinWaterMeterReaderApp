@@ -10,11 +10,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,29 +27,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.ListCard
 import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
 import com.example.watermeterreader.TopBar
-import com.example.watermeterreader.viewmodel.ConsumerListViewModel
-import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("DefaultLocale")
 @Composable
 fun History(
     navController: NavController,
-    consumerViewModel: ConsumerViewModel = hiltViewModel(),
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
-){
+) {
     val meterReadings by meterReadingViewModel.allMeterReadings.collectAsStateWithLifecycle()
-    var sortByLatest by remember { mutableStateOf(true) } // Default: sort by latest first
-    val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
+    var sortByLatest by remember { mutableStateOf(true) }
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+
+    val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
+
+    val onRefresh = {
+        meterReadingViewModel.refreshMeterReadings()
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -67,44 +70,50 @@ fun History(
             )
         }
     ) { paddingValues ->
-        // Handle empty state
-        if (meterReadings.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No meter readings found",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        } else {
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            modifier = Modifier.padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.padding(paddingValues)
         ) {
-            val sortedReadings = if (sortByLatest) {
-                meterReadings.sortedByDescending { it.readingDate }
+            // Handle empty state
+            if (meterReadings.isEmpty() && !isRefreshing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No meter readings found",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             } else {
-                meterReadings.sortedBy { it.readingDate }
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                        .padding(bottom = 64.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    val sortedReadings = if (sortByLatest) {
+                        meterReadings.sortedByDescending { it.readingDate }
+                    } else {
+                        meterReadings.sortedBy { it.readingDate }
+                    }
+                    items(sortedReadings) { readings ->
+                        ListCard(
+                            label = readings.consumerName,
+                            secondText = "Reading: ${readings.presentReading} (Date: ${dateFormat.format(readings.readingDate.toDate())})",
+                            thirdText = "Amount: ₱${String.format("%.2f", readings.amount)}",
+                            image = R.drawable.user,
+                            icon = null,
+                            uniqueReadingRoute = "${Routes.readingdetails}/${readings.consumerAccountNumber}",
+                            navController = navController
+                        )
+                    }
+                }
             }
-            items(sortedReadings) { readings ->
-                ListCard(
-                    label = readings.consumerName,
-                    secondText = "Reading: ${readings.presentReading} (Date: ${dateFormat.format(readings.readingDate.toDate())})",
-                    thirdText ="Amount: ₱${String.format("%.2f", readings.amount)}",
-                    image = R.drawable.user,
-                    icon = null,
-                    uniqueReadingRoute = "${Routes.readingdetails}/${readings.consumerAccountNumber}",
-                    navController = navController
-                )
-            }
-        }
         }
     }
 }

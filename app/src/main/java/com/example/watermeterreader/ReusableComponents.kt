@@ -48,11 +48,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -210,7 +207,7 @@ fun InputField(
 
 //for meter reading details
 @Composable
-fun DetailItem(label: String, value: String, textColor: Color) {
+fun DetailItem(label: String, value: String, textColor: Color = MaterialTheme.colorScheme.primary) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -227,8 +224,8 @@ fun DetailItem(label: String, value: String, textColor: Color) {
 fun InnerCard(
     title: String,
     content: String,
-    bottomAdditionaltext: Dp =19.dp,
-    titleFontsize: TextUnit = 70.sp,
+    bottomAdditionaltext: Dp = 19.dp,
+    titleFontsize: TextUnit = 64.sp,
     peso: String = "₱",
     additionalText: String,
     progress: Float? = null, //progress bar
@@ -248,43 +245,37 @@ fun InnerCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor)
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 8.dp, horizontal = 12.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
             Text(
-                text = buildAnnotatedString {
-                    // Peso sign with smaller font size
-                    withStyle(style = SpanStyle(fontSize = 24.sp)) {
-                        append(peso)
-                    }
-                    // Title with larger font size and other styles
-                    withStyle(
-                        style = SpanStyle(
-                            fontSize = titleFontsize,
-                            fontWeight = FontWeight.SemiBold,
-                            color = textColor
-                        )
-                    ) {
-                        append(title)
-                    }
-                },
-                modifier = Modifier.padding(start = 10.dp, top = 15.dp)
+                text = title,
+                lineHeight = 50.sp,
+                fontSize = titleFontsize,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+                modifier = Modifier.fillMaxWidth()
             )
             Text(
                 text = content,
                 fontSize = 20.sp,
                 color = textColor,
-                modifier = Modifier.padding(start = 10.dp, top = 10.dp)
+                modifier = Modifier.padding(top = 10.dp)
             )
             Text(
                 text = additionalText,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(start = 10.dp, bottom = bottomAdditionaltext)
+                modifier = Modifier.padding(bottom = bottomAdditionaltext)
             )
             if (progress != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 10.dp, top = 10.dp, end = 10.dp),
+                        .padding(start = 16.dp, top = 10.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LinearProgressIndicator(
@@ -327,7 +318,7 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             // Left date section
             Card(
@@ -339,17 +330,23 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onPrimary)
             ) {
                 Box(modifier = Modifier.fillMaxSize()){
-                    Box(modifier = Modifier
-                        .fillMaxSize(),
-                        contentAlignment = Alignment.CenterStart){
-                        Row {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ){
+                        Row (
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ){
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodDayFrom}",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 70.sp,
-                                modifier = Modifier
-                                    .padding(vertical = 2.dp, horizontal = 5.dp)
-                                    .padding(start = 15.dp)
+                                modifier = Modifier.alignByBaseline()
                             )
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodMonthFrom ?: "January"}\n${waterMeterDetails?.billingPeriodYearFrom ?: "2025"}",
@@ -383,23 +380,28 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 Box(modifier = Modifier.fillMaxSize()){
                     Box(modifier = Modifier
                         .fillMaxSize(),
-                        contentAlignment = Alignment.CenterStart){
-                        Row {
+                        contentAlignment = Alignment.Center){
+                        Row (
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ){
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodDayTo}",
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 70.sp,
-                                modifier = Modifier
-                                    .padding(vertical = 2.dp, horizontal = 5.dp)
-                                    .padding(start = 15.dp)
+                                modifier = Modifier.alignByBaseline()
                             )
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodMonthTo}"+"\n"+"${waterMeterDetails?.billingPeriodYearTo}",
                                 fontSize = 20.sp,
+                                lineHeight = 22.sp,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 17.dp)
+                                modifier = Modifier.padding(vertical = 17.dp, horizontal = 4.dp)
                             )
                         }
                     }

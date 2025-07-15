@@ -1,8 +1,6 @@
 package com.example.watermeterreader.viewmodel
 
 import android.util.Log
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.UserData
@@ -22,8 +20,8 @@ class UserViewModel @Inject constructor(
     private var _userData = MutableStateFlow<UserData?>(null)
     var userData: StateFlow<UserData?> = _userData.asStateFlow()
 
-    private val _isLoading = MutableLiveData<Boolean>()
-    val isLoading: LiveData<Boolean> = _isLoading
+    private val _isLoading = MutableStateFlow(false) // Initialize with a default value
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private var _errorState = MutableStateFlow<String?>(null)
 
@@ -42,6 +40,10 @@ class UserViewModel @Inject constructor(
             _errorState.value = "User not authenticated"
             _userData.value = null
         }
+    }
+
+    fun refreshUserData() {
+        fetchCurrentUserData()
     }
 
     fun fetchUserDataByEmail(email: String) {
