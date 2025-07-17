@@ -1,6 +1,7 @@
 package com.example.watermeterreader.pages
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,12 +11,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +37,7 @@ import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
 import com.example.watermeterreader.TopBar
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.UserViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -41,15 +46,24 @@ import java.util.Locale
 @Composable
 fun History(
     navController: NavController,
-    meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
+    meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
+    userViewModel: UserViewModel = hiltViewModel()
 ) {
     val meterReadings by meterReadingViewModel.allMeterReadings.collectAsStateWithLifecycle()
+    val userData by userViewModel.userData.collectAsStateWithLifecycle()
+
     var sortByLatest by remember { mutableStateOf(true) }
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-
     val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
 
+
     val onRefresh = {
+        meterReadingViewModel.refreshMeterReadings()
+    }
+
+    // Optional: If user logs out and logs in as different user, or if areaOffice could change mid-session
+    LaunchedEffect(userData?.userID) { // Re-fetch if user changes
+        Log.d("HistoryScreen", "User changed or userData updated. Refreshing history.")
         meterReadingViewModel.refreshMeterReadings()
     }
 
@@ -83,7 +97,7 @@ fun History(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No meter readings found",
+                        text = "No meter readings found ${userData?.areaOffice?.let { "for $it" } ?: ""}.",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -92,16 +106,17 @@ fun History(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
                         .padding(bottom = 64.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    val sortedReadings = if (sortByLatest) {
-                        meterReadings.sortedByDescending { it.readingDate }
+                    val displayReadings = if (sortByLatest) {
+                        meterReadings.sortedByDescending { it.readingDate.seconds } // Sort by timestamp seconds
                     } else {
-                        meterReadings.sortedBy { it.readingDate }
+                        meterReadings.sortedBy { it.readingDate.seconds }
                     }
-                    items(sortedReadings) { readings ->
+                    items(displayReadings, key = { it.readingID.ifEmpty { "${it.consumerAccountNumber}-${it.readingDate.seconds}"} } ) { readings ->
                         ListCard(
                             label = readings.consumerName,
                             secondText = "Reading: ${readings.presentReading} (Date: ${dateFormat.format(readings.readingDate.toDate())})",

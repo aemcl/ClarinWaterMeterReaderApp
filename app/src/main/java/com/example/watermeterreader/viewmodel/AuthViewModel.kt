@@ -12,6 +12,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed class AuthState{
+    data class Authenticated(val email: String?) : AuthState()
+    object Unauthenticated : AuthState()
+    object Loading : AuthState()
+    data class Error(val message: String) : AuthState()
+}
+
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
@@ -24,7 +31,7 @@ class AuthViewModel @Inject constructor(
     init {
         val currentUser = firebaseAuth.currentUser
         if (currentUser != null){
-            _authState.value = AuthState.Authenticated
+            _authState.value = AuthState.Authenticated(currentUser.email)
             Log.d("AuthViewModel", "User already authenticated. Fetching profile for ${currentUser.email}")
             viewModelScope.launch {
                 userRepository.getCurrentUserEmail()?.let { email ->
@@ -37,26 +44,29 @@ class AuthViewModel @Inject constructor(
 
         firebaseAuth.addAuthStateListener { auth ->
             val firebaseUser = auth.currentUser
-            if (firebaseUser != null){
-                if (_authState.value !is AuthState.Authenticated){
-                    _authState.value = AuthState.Authenticated
-                    Log.d("AuthViewModel", "User authenticated. Fetching profile for ${firebaseUser.email}")
+            if (firebaseUser != null) {
+                // Check if already authenticated with the same user to avoid unnecessary updates
+                val currentAuthState = _authState.value
+                if (currentAuthState !is AuthState.Authenticated || currentAuthState.email != firebaseUser.email) {
+                    _authState.value = AuthState.Authenticated(firebaseUser.email)
+                    Log.d("AuthViewModel", "User state changed. Email: ${firebaseUser.email}")
                     viewModelScope.launch {
-                        userRepository.getCurrentUserEmail()?.let { email ->
+                        firebaseUser.email?.let { email ->
                             userRepository.fetchUserDataByEmail(email)
                         }
                     }
                 }
-            }else{
-                _authState.value = AuthState.Unauthenticated
-                userRepository.clearUserData()
-                Log.d("AuthViewModel", "User become unauthenticated")
+            } else {
+                if (_authState.value !is AuthState.Unauthenticated) {
+                    _authState.value = AuthState.Unauthenticated
+                    userRepository.clearUserData()
+                    Log.d("AuthViewModel", "User became unauthenticated")
+                }
             }
         }
     }
 
     fun login(email: String, password: String){
-
         if (email.isEmpty() || password.isEmpty()){
             _authState.value = AuthState.Error("Email and Password cannot be empty")
             return
@@ -65,7 +75,8 @@ class AuthViewModel @Inject constructor(
         firebaseAuth.signInWithEmailAndPassword(email,password)
             .addOnCompleteListener { task ->
                 if (task.isSuccessful){
-                    _authState.value = AuthState.Authenticated
+                    val loggedInUser = task.result?.user
+                    _authState.value = AuthState.Authenticated(loggedInUser?.email)
                     viewModelScope.launch {
                         val currentEmail = userRepository.getCurrentUserEmail()
                         if (currentEmail != null) {
@@ -86,14 +97,5 @@ class AuthViewModel @Inject constructor(
 
     fun signOut(){
         firebaseAuth.signOut()
-        _authState.value = AuthState.Unauthenticated
-        userRepository.clearUserData()
     }
-}
-
-sealed class AuthState{ //will be use in UI
-    object Authenticated : AuthState()
-    object Unauthenticated : AuthState()
-    object Loading : AuthState()
-    data class Error(val message: String) : AuthState()
 }

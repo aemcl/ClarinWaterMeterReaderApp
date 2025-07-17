@@ -17,15 +17,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.ListCard
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 
 @Composable
@@ -41,7 +41,6 @@ fun Notifications(
             .padding(top = 100.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         if (notifications.isEmpty()) {
             Column(
                 modifier = Modifier
@@ -88,7 +87,7 @@ fun Notifications(
                         secondText = notification.message,
                         thirdText = notification.formattedTimestamp, // Use formatted timestamp
                         icon = icon,
-                        image = null, // Or some default image if needed
+                        image = null,
                         uniqueReadingRoute = "", // Not applicable for sync notifications
                         isClickable = false, // Sync notifications are typically not clickable
                         navController = navController

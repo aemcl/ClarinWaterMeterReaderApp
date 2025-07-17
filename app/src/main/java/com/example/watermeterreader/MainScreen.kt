@@ -45,18 +45,20 @@ import com.example.watermeterreader.pages.Settings
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.SortOrder
 import com.example.watermeterreader.viewmodel.UserViewModel
 
 @Composable
 fun MainScreen(
     navController: NavController,
-    authViewModel: AuthViewModel,
-    userViewModel: UserViewModel,
+    authViewModel: AuthViewModel = hiltViewModel(),
+    userViewModel: UserViewModel = hiltViewModel(),
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
 ) {
-
     val authState = authViewModel.authState.observeAsState()
     val unreadNotificationCount by meterReadingViewModel.unreadNotificationCount.collectAsState()
+    val showClearReadingsConfirmationDialog = remember { mutableStateOf(false) }
+    val showClearNotificationsConfirmationDialog = remember { mutableStateOf(false) }
 
     LaunchedEffect(authState.value) {
         when(authState.value){
@@ -65,14 +67,55 @@ fun MainScreen(
         }
     }
 
-//    LaunchedEffect(authState.value) {
-//        when (authState.value) {
-//            is AuthState.Unauthenticated -> navController.navigate(Routes.login) {
-//                popUpTo(Routes.mainscreen) { inclusive = true } // Clear backstack
-//            }
-//            else -> Unit
-//        }
-//    }
+    // --- Confirmation Dialog for Clearing Readings (History) ---
+    if (showClearReadingsConfirmationDialog.value) {
+        AlertDialog(
+            onDismissRequest = { showClearReadingsConfirmationDialog.value = false },
+            title = { Text("Confirm Clear Readings") },
+            text = { Text("Are you sure you want to clear all your meter readings in your assigned area from this device? This action cannot be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        meterReadingViewModel.clearReadingsForCurrentUserInArea()
+                        showClearReadingsConfirmationDialog.value = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Clear Readings")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showClearReadingsConfirmationDialog.value = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // --- Confirmation Dialog for Clearing Notifications ---
+    if (showClearNotificationsConfirmationDialog.value) {
+        AlertDialog(
+            onDismissRequest = { showClearNotificationsConfirmationDialog.value = false },
+            title = { Text("Confirm Clear Notifications") },
+            text = { Text("Are you sure you want to clear all your notifications? This action cannot be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        meterReadingViewModel.clearAllNotifications() // This now clears for current user
+                        showClearNotificationsConfirmationDialog.value = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Clear Notifications")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showClearNotificationsConfirmationDialog.value = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     val navItemList = listOf(
         NavItem(
@@ -116,9 +159,11 @@ fun MainScreen(
         )
     }
     var selectedIndex by selectedIndexState
-    var showDropdownMenu by remember { mutableStateOf(false) }// dropdown menu visibility
-    var sortByLatest by remember { mutableStateOf(true) }
-    var showClearConfirmation by remember { mutableStateOf(false) }
+    var showDropdownMenu by remember { mutableStateOf(false) }
+
+    val historySortOrder by meterReadingViewModel.historySortOrder.collectAsState()
+    val notificationsSortOrder by meterReadingViewModel.notificationsSortOrder.collectAsState()
+
     // Restore selectedIndex when popping back to MainScreen
     LaunchedEffect(navController) {
         navController.currentBackStackEntryFlow.collect { backStackEntry ->
@@ -163,27 +208,54 @@ fun MainScreen(
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.primaryContainer,
                 dropdownMenu = {
-                    if (selectedIndex == 1 || selectedIndex == 2) { // History or Notifications
+                    if (showDropdownMenu && (selectedIndex == 1 || selectedIndex == 2)) {
                         DropdownMenu(
                             expanded = showDropdownMenu,
                             onDismissRequest = { showDropdownMenu = false }
                         ) {
+                            // Determine current sort order based on selectedIndex
+                            val currentSortOrder = if (selectedIndex == 1) {
+                                historySortOrder
+                            } else {
+                                notificationsSortOrder
+                            }
+                            val sortButtonText = "Sort by Date ${
+                                if (currentSortOrder == SortOrder.LATEST_FIRST) "(Latest First)"
+                                else "(Oldest First)"
+                            }"
+
                             DropdownMenuItem(
-                                text = { Text("Sort by Date ${if (sortByLatest) "(Latest)" else "(Oldest)"}") },
+                                text = { Text(sortButtonText) },
                                 onClick = {
-                                    sortByLatest = !sortByLatest
-                                    // TODO: Implement sorting in ViewModel based on selected screen (History or Notifications)
-                                    // meterReadingViewModel.sortItems(selectedIndex, sortByLatest)
-                                    showDropdownMenu = false
+                                    if (selectedIndex == 1) { // History screen
+                                        meterReadingViewModel.toggleHistorySortOrder()
+                                    } else if (selectedIndex == 2) { // Notifications screen
+                                        meterReadingViewModel.toggleNotificationsSortOrder()
+                                    }
+                                    // The text of the dropdown item will recompose automatically
+                                    // because historySortOrder/notificationsSortOrder state changes.
+                                    // No need to close menu here if you want to see the change,
+                                    // but usually, it's good UX to close it.
+                                    // showDropdownMenu = false // Optional: keep it open to see text change, or close
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text("Clear All") },
-                                onClick = {
-                                    showClearConfirmation = true
-                                    showDropdownMenu = false
-                                }
-                            )
+                            if (selectedIndex ==  1){
+                                DropdownMenuItem(
+                                    text = { Text("Clear All") },
+                                    onClick = {
+                                        showClearReadingsConfirmationDialog.value = true
+                                        showDropdownMenu = false
+                                    }
+                                )
+                            }else if (selectedIndex ==2){
+                                DropdownMenuItem(
+                                    text = { Text("Clear All") },
+                                    onClick = {
+                                        showClearNotificationsConfirmationDialog.value = true
+                                        showDropdownMenu = false
+                                    }
+                                )
+                            }
                             if (selectedIndex == 2) { // Notifications-specific option
                                 DropdownMenuItem(
                                     text = { Text("Mark All as Read") },
@@ -194,38 +266,6 @@ fun MainScreen(
                                     }
                                 )
                             }
-                        }
-                        if (showClearConfirmation) {
-                            AlertDialog(
-                                onDismissRequest = { showClearConfirmation = false },
-                                title = { Text("Confirm Clear All") },
-                                text = {
-                                    val itemType = if (selectedIndex == 1) "history items" else "notifications"
-                                    Text("Are you sure you want to delete all meter readings? This action cannot be undone.") },
-                                confirmButton = {
-                                    Button(
-                                        onClick = {
-                                            if (selectedIndex == 1) {
-                                                 meterReadingViewModel.clearAllReadings()
-                                            } else if (selectedIndex == 2) {
-                                                meterReadingViewModel.clearAllNotifications()
-                                            }
-                                            showClearConfirmation = false
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                                    ) {
-                                        Text("Delete")
-                                    }
-                                },
-                                dismissButton = {
-                                    Button(
-                                        onClick = { showClearConfirmation = false },
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                                    ) {
-                                        Text("Cancel")
-                                    }
-                                }
-                            )
                         }
                     }
                 }
@@ -261,14 +301,14 @@ fun AppNavigationBar(
     navItemList: List<NavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    containerColor: Color = MaterialTheme.colorScheme.background, // Background color from the image
-    selectedItemColor: Color = MaterialTheme.colorScheme.primaryContainer, // Green for selected item (e.g., Home)
-    unselectedItemColor: Color = MaterialTheme.colorScheme.secondary, // Black for unselected items
-    indicatorColor: Color = Color.Transparent // No visible indicator
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    selectedItemColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    unselectedItemColor: Color = MaterialTheme.colorScheme.secondary,
+    indicatorColor: Color = Color.Transparent
 ) {
     NavigationBar(
-        containerColor = containerColor, // White background
-        tonalElevation = 0.dp // No elevation for a flat look
+        containerColor = containerColor,
+        tonalElevation = 0.dp
     ) {
         navItemList.forEachIndexed { index, navItem ->
             NavigationBarItem(

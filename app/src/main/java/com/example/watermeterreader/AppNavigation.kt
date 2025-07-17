@@ -25,6 +25,7 @@ import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
 import com.example.watermeterreader.pages.Notifications
 import com.example.watermeterreader.pages.Settings
+import com.example.watermeterreader.utils.RequestBluetoothPermissions
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
@@ -41,12 +42,9 @@ fun AppNavigation(
     var arePermissionsGranted by remember { mutableStateOf(false) }
 
     // Request Bluetooth permissions at app startup
-    RequestBluetoothPermissions(
-        onPermissionsResult = { granted ->
-            arePermissionsGranted = granted
-        }
-    )
-
+    RequestBluetoothPermissions {
+        arePermissionsGranted = true
+    }
 
     if (authState == null || authState is AuthState.Loading){
         Column(
@@ -95,24 +93,17 @@ fun AppNavigation(
         composable(Routes.resetpassword) {
             ResetPassword(navController)
         }
-
-        composable(Routes.changepassword) {
-            ChangePassword(navController)
-        }
-        composable(Routes.changepasswordconfirm) {
-            ChangePasswordConfirm(navController)
-        }
-        composable(Routes.changepasswordform) {
-            ChangePasswordForm(navController)
-        }
         composable(Routes.profile) {
             Profile(navController, userViewModel)
         }
         composable(Routes.meterreading) {
-            MeterReading(navController)
-        }
-        composable(Routes.readingdetails) {
-            MeterReadingDetails(navController, hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel(),"")
+            MeterReading(
+                navController = navController,
+                consumerViewModel = hiltViewModel(),
+                meterReadingViewModel = hiltViewModel(),
+                waterMeterDetailsViewModel = hiltViewModel(),
+                userViewModel = hiltViewModel()
+            )
         }
         composable(
             route = "${Routes.seebill}/{consumerAccountNumber}",

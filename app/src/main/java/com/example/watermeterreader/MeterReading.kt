@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -27,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +158,7 @@ fun MeterReading(
                 topbarColor = MaterialTheme.colorScheme.background
             )
         }
-    ) {paddingValues: PaddingValues ->
+    ) {paddingValues->
         LaunchedEffect(consumer, waterDetails) {
             if (consumer != null && waterDetails != null) {
                 meterReadingViewModel.prepareForNewReading(consumer!!, waterDetails!!)
@@ -208,92 +210,68 @@ fun MeterReading(
                             TextField(
                                 value = state.value,
                                 onValueChange = { newValue ->
-                                    // Always restrict to a single digit or empty
                                     val newDigit = newValue.filter { it.isDigit() }.take(1)
                                     state.value = newDigit
 
                                     if (newDigit.isNotEmpty()) {
-                                        // Digit entered
                                         if (index < digits - 1) {
-                                            // Not the last digit field, request focus for the next one
                                             digitFocusRequesters[index + 1].requestFocus()
                                         } else {
-                                            // Last digit field filled, clear focus and hide keyboard
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
-                                            // Optionally, trigger an action when all digits are filled
-                                            // e.g., onOtpComplete(digitStates.joinToString("") { it.value })
                                         }
-                                    } else { // newDigit is empty, meaning backspace or cleared
-                                        // Backspace pressed (newValue is empty for the CURRENT field)
+                                    } else {
                                         if (index > 0) {
-                                            // Move focus to the previous field
                                             digitFocusRequesters[index - 1].requestFocus()
                                         }
-                                        // No need to explicitly clear previous field here,
-                                        // as the user will naturally backspace on the focused previous field.
                                     }
 
-                                    // Handle paste (if newValue was longer than 1 initially)
                                     if (newValue.length > 1 && newValue.all { it.isDigit() }) {
                                         val pastedDigits = newValue.toCharArray()
-                                        // The current field is already set by newDigit logic above
-                                        // Now fill subsequent fields
-                                        var currentPastedIndex = 1 // Start from the second char of pasted value
+                                        var currentPastedIndex = 1
                                         for (i in (index + 1) until digits) {
                                             if (currentPastedIndex < pastedDigits.size) {
                                                 digitStates[i].value = pastedDigits[currentPastedIndex].toString()
                                                 currentPastedIndex++
                                             } else {
-                                                break // No more pasted digits
+                                                break
                                             }
                                         }
 
-                                        // Determine where to move focus after paste
                                         val lastFilledIndex = minOf(index + pastedDigits.size -1 , digits - 1)
-
                                         if (lastFilledIndex < digits - 1 && digitStates[lastFilledIndex + 1].value.isEmpty()) {
                                             digitFocusRequesters[lastFilledIndex + 1].requestFocus()
                                         } else {
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
-                                            // Optionally, trigger completion if all filled
-                                            // if (digitStates.all { it.value.isNotEmpty() }) {
-                                            //     onOtpComplete(digitStates.joinToString("") { it.value })
-                                            // }
                                         }
                                     }
                                 },
                                 modifier = Modifier
-                                    .size(width = 60.dp, height = 75.dp) // Adjusted size for better appearance
+                                    .size(width = 60.dp, height = 75.dp)
                                     .border(
                                         1.dp,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), // Slightly dimmed border
-                                        shape = RoundedCornerShape(8.dp) // Standard rounded corners
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                        shape = RoundedCornerShape(8.dp)
                                     )
-                                    // .background(Color.Transparent) // TextFieldDefaults handles background
                                     .focusRequester(digitFocusRequesters[index])
                                     .onKeyEvent { event ->
-                                        // Handle backspace when the field is empty to move to the previous field
-                                        if (event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN && // Prefer ACTION_DOWN for onKeyEvent
+                                        if (event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
                                             event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DEL &&
                                             state.value.isEmpty() &&
                                             index > 0
                                         ) {
                                             digitFocusRequesters[index - 1].requestFocus()
-                                            // Optionally clear the previous field's text when jumping back
-                                            // digitStates[index - 1].value = ""
                                             return@onKeyEvent true
                                         }
                                         false
                                     },
                                 textStyle = MaterialTheme.typography.headlineMedium.copy(
-                                    // Using a headline style for larger digits
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer, // Ensure good contrast
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 ),
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.NumberPassword, // More semantic for PINs
+                                    keyboardType = KeyboardType.NumberPassword,
                                     imeAction = if (index == digits - 1) ImeAction.Done else ImeAction.Next
                                 ),
                                 keyboardActions = KeyboardActions(
@@ -305,25 +283,21 @@ fun MeterReading(
                                     onDone = {
                                         focusManager.clearFocus()
                                         keyboardController?.hide()
-                                        // Optionally, trigger an action when Done is pressed
-                                        // if (digitStates.all { it.value.isNotEmpty() }) {
-                                        //     onOtpComplete(digitStates.joinToString("") { it.value })
-                                        // }
                                     }
                                 ),
                                 singleLine = true,
                                 maxLines = 1,
-                                colors = TextFieldDefaults.colors( // More standard TextField colors
+                                colors = TextFieldDefaults.colors(
                                     focusedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     unfocusedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    focusedContainerColor = Color.Transparent, // Or a subtle background
-                                    unfocusedContainerColor = Color.Transparent, // Or a subtle background
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
                                     cursorColor = MaterialTheme.colorScheme.primary,
-                                    focusedIndicatorColor = Color.Transparent, // Hiding default underline for custom border
-                                    unfocusedIndicatorColor = Color.Transparent, // Hiding default underline
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
                                     disabledIndicatorColor = Color.Transparent
                                 ),
-                                shape = RoundedCornerShape(8.dp) // Ensure shape is applied to the TextField itself
+                                shape = RoundedCornerShape(8.dp)
                             )
                         }
                     }
@@ -336,21 +310,29 @@ fun MeterReading(
                         modifier = Modifier.padding(top = 100.dp)
                     )
                     ExposedDropdownMenuBox(
-                            expanded = showSuggestions && consumerSuggestions.isNotEmpty(),
-                    onExpandedChange = { showSuggestions = it && searchInput.isNotBlank() }
+                        expanded = showSuggestions && consumerSuggestions.isNotEmpty(),
+                        onExpandedChange = { showSuggestions = it && searchInput.isNotBlank() }
                     ) {
                     TextField(
                         value = searchInput,
                         onValueChange = {
                             searchInput = it
-                            consumerViewModel.searchConsumerSuggestions(it)
+                            // Pass areaOffice when fetching suggestions
+                            loggedInUser?.areaOffice?.let { area ->
+                                if (area.isNotBlank()) {
+                                    consumerViewModel.searchConsumerSuggestions(searchInput, area)
+                                }
+                            }
                             showSuggestions = it.isNotBlank()
                         },
                         label = { Text("") },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
-                            .menuAnchor()
+                            .menuAnchor(
+                                type = ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                enabled = true
+                            )
                             .focusRequester(focusRequester),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -372,7 +354,7 @@ fun MeterReading(
                                     consumerViewModel.selectConsumer(suggestion)
                                     showSuggestions = false
                                     coroutineScope.launch {
-                                        focusManager.clearFocus() // Clear focus from search field
+                                        focusManager.clearFocus()
                                         keyboardController?.hide()
                                     }
                                     suggestion.consumerAccountNumber.let { accountNumber ->
@@ -388,10 +370,10 @@ fun MeterReading(
                     Button(
                         onClick = {
                             coroutineScope.launch {
-                                focusManager.clearFocus() // Clear focus before search
+                                focusManager.clearFocus()
                                 keyboardController?.hide()
                             }
-                            consumerViewModel.searchConsumer(searchInput) { success ->
+                            consumerViewModel.searchConsumer(searchInput, loggedInUser?.areaOffice ?: "") { success ->
                                 if (success) {
                                     consumer?.consumerAccountNumber?.let { accountNumber ->
                                         meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
@@ -410,14 +392,21 @@ fun MeterReading(
                         Text("Search")
                     }
                     // Display consumer details if found
-                    if (consumer != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        if (consumer != null) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}", MaterialTheme.colorScheme.onSurface)
-                        DetailItem("Account Number:", "${consumer?.consumerAccountNumber}", MaterialTheme.colorScheme.onSurface)
-                        DetailItem("Consumer Name:", "${consumer?.consumerName}", MaterialTheme.colorScheme.onSurface)
-                        DetailItem("Service Address:", "${consumer?.serviceAddress}", MaterialTheme.colorScheme.onSurface)
-                        DetailItem("Consumer Type:", "${consumer?.consumerType}", MaterialTheme.colorScheme.onSurface)
-                        DetailItem("Previous Reading:", "${consumer?.lastRecordedReading}", MaterialTheme.colorScheme.onSurface)
+                        DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}")
+                        DetailItem("Account Number:", "${consumer?.consumerAccountNumber}")
+                        DetailItem("Consumer Name:", "${consumer?.consumerName}")
+                        DetailItem("Service Address:", "${consumer?.serviceAddress}")
+                        DetailItem("Consumer Type:", "${consumer?.consumerType}")
+                        DetailItem("Previous Reading:", "${consumer?.lastRecordedReading}")
+                        }
                     }
                 }
                 Column(
@@ -493,7 +482,7 @@ fun MeterReading(
                             digitStates.forEach { it.value = "" }
                             isChecked = false
                             consumerViewModel.resetConsumer()
-                            meterReadingViewModel.resetSaveStatus() // Add a method to reset reading specific state if needed
+                            meterReadingViewModel.resetSaveStatus()
                             showSuggestions = false
                             coroutineScope.launch {
                                 digitFocusRequesters.firstOrNull()?.requestFocus()

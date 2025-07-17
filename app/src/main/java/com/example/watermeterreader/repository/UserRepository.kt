@@ -52,6 +52,11 @@ class UserRepository @Inject constructor(
     fun getCurrentUserEmail(): String? {
         return auth.currentUser?.email
     }
+
+    fun getCurrentUserId(): String? {
+        return auth.currentUser?.uid
+    }
+
     fun clearUserData() {
         _userData.value = null
         _isLoading.value = false

@@ -88,17 +88,23 @@ dependencies {
     implementation (libs.google.firebase.firestore)
     implementation (libs.firebase.firestore.ktx)
     implementation(libs.androidx.runtime.livedata)
-
     implementation(libs.kotlinx.coroutines.play.services)
+
     // Hilt Core
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.navigation.compose)
-    implementation (libs.escpos.thermalprinter.android)
     ksp(libs.hilt.compiler)
 
-    val room_version = "2.6.1" // Use the latest stable version
-    implementation("androidx.room:room-runtime:$room_version")
-    implementation("androidx.room:room-ktx:$room_version") // Optional, for coroutines support
-    ksp("androidx.room:room-compiler:$room_version") // Use ksp for the compiler
+    // Room
+    implementation(libs.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
+    //WorkManager
+    implementation("androidx.hilt:hilt-work:1.0.0")
+    ksp("androidx.hilt:hilt-compiler:1.2.0")
+    implementation (libs.androidx.work.runtime.ktx)
+
+    //Printer
+    implementation (libs.escpos.thermalprinter.android.v330)
 }

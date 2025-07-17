@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.repository.ConsumerRepository
+import com.example.watermeterreader.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +14,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ConsumerViewModel @Inject constructor(
-    private val consumerRepository: ConsumerRepository
+    private val consumerRepository: ConsumerRepository,
+//    private val userRepository: UserRepository
 ) : ViewModel() {
 
     private val _consumer = MutableStateFlow<Consumer?>(null)
@@ -23,9 +25,20 @@ class ConsumerViewModel @Inject constructor(
     val consumerSuggestions = _consumerSuggestions.asStateFlow()
 
     // Search for consumer by name or meter serial number
-    fun searchConsumer(query: String, onResult: (Boolean) -> Unit) {
+    fun searchConsumer(query: String,userAreaOffice: String, onResult: (Boolean) -> Unit) {
+        if (query.isBlank()) {
+            _consumer.value = null
+            onResult(false)
+            return
+        }
+        if (userAreaOffice.isBlank()) {
+            Log.w("ConsumerViewModel", "User area office is blank. Cannot perform search.")
+            _consumer.value = null
+            onResult(false) // Indicate failure or that search wasn't performed
+            return
+        }
         viewModelScope.launch {
-            val result = consumerRepository.searchConsumer(query)
+            val result = consumerRepository.searchConsumer(query, userAreaOffice)
             result.fold(
                 onSuccess = { consumer ->
                     _consumer.value = consumer
@@ -58,13 +71,19 @@ class ConsumerViewModel @Inject constructor(
         }
     }
 
-    fun searchConsumerSuggestions(query: String) {
+    fun searchConsumerSuggestions(query: String, userAreaOffice: String) {
+        if (userAreaOffice.isBlank()) {
+            Log.w("ConsumerViewModel", "User area office is blank for suggestions.")
+            _consumerSuggestions.value = emptyList()
+            return
+        }
         viewModelScope.launch {
             if (query.isBlank()) {
                 _consumerSuggestions.value = emptyList()
                 return@launch
             }
-            val result = consumerRepository.searchConsumersByQuery(query)
+            // Pass userAreaOffice to the repository
+            val result = consumerRepository.searchConsumersByQuery(query, userAreaOffice)
             result.fold(
                 onSuccess = { consumers ->
                     _consumerSuggestions.value = consumers

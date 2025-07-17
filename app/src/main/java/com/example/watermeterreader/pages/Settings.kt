@@ -134,7 +134,6 @@ fun Settings(
                 Text("Sync Readings", fontSize = 20.sp)
             }
             OptionItem(iconRes = Icons.Default.Edit, text = "Profile", route = Routes.profile, navController= navController)
-            OptionItem(iconRes = Icons.Default.LockOpen, text = "Change Password", route = Routes.changepassword, navController= navController)
             OptionItem(iconRes = Icons.AutoMirrored.Filled.Help, text = "Help Center", route = Routes.helpcenter, navController= navController)
             OptionItem(iconRes = Icons.Default.Info, text = "About", route = Routes.about, navController= navController)
             Spacer(modifier = Modifier.height(80.dp))

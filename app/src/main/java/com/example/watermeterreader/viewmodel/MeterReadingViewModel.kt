@@ -1,15 +1,18 @@
 package com.example.watermeterreader.viewmodel
 
-// import kotlinx.coroutines.tasks.await // Only if your repository directly exposes Task
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.model.SyncNotification
 import com.example.watermeterreader.model.WaterMeterDetailsData
-import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
+import com.example.watermeterreader.repository.NotificationRepository
+import com.example.watermeterreader.repository.UserRepository
+import com.example.watermeterreader.room.SyncWorker
 import com.google.firebase.Timestamp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,15 +29,24 @@ import javax.inject.Inject
 sealed class SaveReadingStatus {
     object Idle : SaveReadingStatus()
     object Loading : SaveReadingStatus()
-    object Success : SaveReadingStatus()
+    data class Success(val reading: MeterReadingData) : SaveReadingStatus()
     data class Error(val message: String) : SaveReadingStatus()
 }
 
+enum class SortOrder{
+    LATEST_FIRST,
+    OLDEST_FIRST
+}
 @HiltViewModel
 class MeterReadingViewModel @Inject constructor(
     private val meterReadingRepository: MeterReadingRepository,
-    private val consumerRepository: ConsumerRepository
+    private val workManager: WorkManager,
+    private val userRepository: UserRepository,
+    private val notificationRepository: NotificationRepository
 ) : ViewModel() {
+
+    private var currentConsumer: Consumer? = null
+    private var currentWaterDetails: WaterMeterDetailsData? = null
 
     private val _consumerForLatestReading = MutableStateFlow<Consumer?>(null)
     private val _waterDetailsForLatestReading = MutableStateFlow<WaterMeterDetailsData?>(null)
@@ -46,7 +58,6 @@ class MeterReadingViewModel @Inject constructor(
     val currentMeterReadingDetails: StateFlow<MeterReadingData?> = _currentMeterReadingDetails.asStateFlow()
 
     private val _allMeterReadings = MutableStateFlow<List<MeterReadingData>>(emptyList())
-    val allMeterReadings: StateFlow<List<MeterReadingData>> = _allMeterReadings.asStateFlow()
 
     // --- New State for Swipe to Refresh ---
     private val _isLoading = MutableStateFlow(false)
@@ -55,173 +66,149 @@ class MeterReadingViewModel @Inject constructor(
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
-    private val _syncMessage = MutableStateFlow<String?>(null) // For success/error messages
+    private val _syncMessage = MutableStateFlow<String?>(null)
     val syncMessage: StateFlow<String?> = _syncMessage.asStateFlow()
 
-    private val _syncNotifications = MutableStateFlow<List<SyncNotification>>(emptyList())
-    val syncNotifications: StateFlow<List<SyncNotification>> = _syncNotifications.asStateFlow()
+    private val _historySortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
+    val historySortOrder: StateFlow<SortOrder> = _historySortOrder.asStateFlow()
 
-    val unreadNotificationCount: StateFlow<Int> =
-        _syncNotifications.combine(MutableStateFlow(0)) { notifications, _ -> // Dummy flow for combine
-            notifications.count { !it.isRead }
-        }.stateIn( // <--- Change to stateIn
+    private val _notificationsSortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
+    val notificationsSortOrder: StateFlow<SortOrder> = _notificationsSortOrder.asStateFlow()
+
+    // --- Meter Readings (History) ---
+    private val _rawMeterReadings = MutableStateFlow<List<MeterReadingData>>(emptyList())
+    val allMeterReadings: StateFlow<List<MeterReadingData>> =
+        combine(_rawMeterReadings, _historySortOrder) { readings, sortOrder ->
+            Log.d("MeterReadingVM", "Sorting history with order: $sortOrder. Original count: ${readings.size}")
+            when (sortOrder) {
+                SortOrder.LATEST_FIRST -> readings.sortedByDescending { it.readingDate.toDate() }
+                SortOrder.OLDEST_FIRST -> readings.sortedBy { it.readingDate.toDate() }
+            }
+        }.stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000), // Or another SharingStarted strategy
-            initialValue = 0
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
         )
+
+    // --- Notifications ---
+    private val _rawNotifications = notificationRepository.getNotificationsForCurrentUser()
+    val syncNotifications: StateFlow<List<SyncNotification>> =
+        combine(_rawNotifications, _notificationsSortOrder) { notifications, sortOrder ->
+            Log.d("MeterReadingVM", "Sorting notifications with order: $sortOrder. Original count: ${notifications.size}")
+            when (sortOrder) {
+                SortOrder.LATEST_FIRST -> notifications.sortedByDescending { it.timestamp }
+                SortOrder.OLDEST_FIRST -> notifications.sortedBy { it.timestamp }
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    // Get unread count from the repository (which now gets them from Room)
+    val unreadNotificationCount: StateFlow<Int> =
+        notificationRepository.getUnreadNotificationCountForCurrentUser()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = 0
+            )
+
     init {
-        // Fetch all readings when ViewModel is created
-        fetchAllReadings()
+        fetchReadingsBasedOnUserArea()
+    }
+
+    // --- Sorting Methods ---
+    fun toggleHistorySortOrder() {
+        _historySortOrder.value = if (_historySortOrder.value == SortOrder.LATEST_FIRST) {
+            SortOrder.OLDEST_FIRST
+        } else {
+            SortOrder.LATEST_FIRST
+        }
+        Log.d("MeterReadingVM", "History sort order toggled to: ${_historySortOrder.value}")
+    }
+
+    fun toggleNotificationsSortOrder() {
+        _notificationsSortOrder.value = if (_notificationsSortOrder.value == SortOrder.LATEST_FIRST) {
+            SortOrder.OLDEST_FIRST
+        } else {
+            SortOrder.LATEST_FIRST
+        }
+        Log.d("MeterReadingVM", "Notifications sort order toggled to: ${_notificationsSortOrder.value}")
     }
 
     fun prepareForNewReading(consumer: Consumer, waterDetails: WaterMeterDetailsData) {
         _consumerForLatestReading.value = consumer
         _waterDetailsForLatestReading.value = waterDetails
-        _currentMeterReadingDetails.value = null // Clear previous details
+        _currentMeterReadingDetails.value = null
         _saveStatus.value = SaveReadingStatus.Idle
+        currentConsumer = consumer
+        currentWaterDetails = waterDetails
     }
 
     fun recordNewReading(
         presentReadingValue: Int,
         readByUserId: String
     ) {
-        val consumer = _consumerForLatestReading.value
-        val waterDetails = _waterDetailsForLatestReading.value
-
-        if (consumer == null || waterDetails == null) {
-            _saveStatus.value = SaveReadingStatus.Error("Consumer or Water Details not prepared. Please search for a consumer first.")
-            return
-        }
-
-        if (consumer.lastRecordedReading <= presentReadingValue) {
-            _saveStatus.value = SaveReadingStatus.Error(
-                "Present reading ($presentReadingValue) must be greater than the previous reading (${consumer.lastRecordedReading})."
-            )
-            return
-        }
-        _saveStatus.value = SaveReadingStatus.Loading
-
-        val rateForThisReading = getRateForConsumer(consumer, waterDetails)
-
-        val billAmountForCurrentPeriod = calculateBillForCurrentPeriod(
-            presentReadingValue = presentReadingValue,
-            previousReading = consumer.lastRecordedReading,
-            rate = rateForThisReading,
-            waterMeterDetails = waterDetails,
-            consumerHasActiveLoan = consumer.meterloan > 0,
-            consumerHasPenalty = consumer.otherCharges > 0
-        )
-
-        val newMeterReadingData = MeterReadingData(
-            meterSerialNumber = consumer.meterSerialNumber,
-            consumerName = consumer.consumerName,
-            consumerAccountNumber = consumer.consumerAccountNumber,
-            previousReading = consumer.lastRecordedReading,
-            presentReading = presentReadingValue,
-            cubicMeterUsed = consumer.lastRecordedReading - presentReadingValue,
-            amount = billAmountForCurrentPeriod,
-            readingDate = Timestamp.now(),
-            readByUserId = readByUserId,
-            ratePerCubicMeter = rateForThisReading
-        )
+        val consumer = currentConsumer ?: return
+        val waterDetails = currentWaterDetails ?: return
 
         viewModelScope.launch {
-            val consumerDocId = consumer.consumerAccountNumber
-            val result = meterReadingRepository.saveReadingAndUpdateConsumer(
-                newMeterReadingData,
-                consumerDocId,
-                presentReadingValue
+            _saveStatus.value = SaveReadingStatus.Loading
+            val cubicMeterUsed =  consumer.lastRecordedReading - presentReadingValue
+            if (cubicMeterUsed < 0) {
+                _saveStatus.value = SaveReadingStatus.Error("Invalid reading: present reading is greater than previous reading")
+                return@launch
+            }
+
+            val rate = when (consumer.consumerType.lowercase()) {
+                "residential" -> waterDetails.rateResidential
+                "commercial" -> waterDetails.rateCommercial
+                "industrial" -> waterDetails.rateIndustrial
+                "institutional" -> waterDetails.rateInstitutional
+                else -> waterDetails.basicCharge
+            }
+            val amount = cubicMeterUsed * rate + consumer.otherCharges + consumer.meterloan
+
+            val reading = MeterReadingData(
+                readingID = "",
+                consumerName = consumer.consumerName,
+                meterSerialNumber = consumer.meterSerialNumber,
+                consumerAccountNumber = consumer.consumerAccountNumber,
+                serviceAddress = consumer.serviceAddress,
+                previousReading = consumer.lastRecordedReading,
+                presentReading = presentReadingValue,
+                cubicMeterUsed = cubicMeterUsed,
+                amount = amount,
+                readingDate = Timestamp.now(),
+                readByUserId = readByUserId,
+                ratePerCubicMeter = rate
             )
 
-            result.fold(
-                onSuccess = { savedMeterReadingDataFromRepo ->
-                    _currentMeterReadingDetails.value = savedMeterReadingDataFromRepo
-                    _saveStatus.value = SaveReadingStatus.Success
-                    Log.d("MeterReadingViewModel", "Reading saved successfully. ID: ${savedMeterReadingDataFromRepo.readingID}")
-
-                    _consumerForLatestReading.value = consumer.copy(
-                        lastRecordedReading = presentReadingValue,
-                        lastReadingDate = savedMeterReadingDataFromRepo.readingDate
-                    )
-                    // Refresh all readings after saving
-                    fetchAllReadings()
-                },
-                onFailure = { exception ->
-                    _saveStatus.value = SaveReadingStatus.Error(exception.message ?: "Failed to save reading.")
-                    Log.e("MeterReadingViewModel", "Save reading failed", exception)
-                }
-            )
-        }
-    }
-
-    private fun getRateForConsumer(consumer: Consumer, waterDetails: WaterMeterDetailsData): Double {
-        return when (consumer.consumerType.trim().lowercase()) {
-            "residential" -> waterDetails.rateResidential
-            "commercial" -> waterDetails.rateCommercial
-            "industrial" -> waterDetails.rateIndustrial
-            "institutional" -> waterDetails.rateInstitutional
-            else -> {
-                Log.w("MeterReadingViewModel", "Unknown consumer type '${consumer.consumerType}', using basic charge.")
-                waterDetails.basicCharge
+            meterReadingRepository.saveReadingAndUpdateConsumer(
+                meterReadingData = reading,
+                consumerDocumentId = consumer.consumerAccountNumber,
+                newLastRecordedReadingForConsumer = presentReadingValue
+            ).onSuccess { savedReading ->
+                _currentMeterReadingDetails.value = savedReading
+                _saveStatus.value = SaveReadingStatus.Success(savedReading)
+                // Schedule sync
+                val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>().build()
+                workManager.enqueue(syncRequest)
+            }.onFailure { e ->
+                _saveStatus.value = SaveReadingStatus.Error("Failed to save reading: ${e.message}")
             }
         }
-    }
-
-    private fun calculateBillForCurrentPeriod(
-        presentReadingValue: Int,
-        previousReading: Int,
-        rate: Double,
-        waterMeterDetails: WaterMeterDetailsData,
-        consumerHasActiveLoan: Boolean,
-        consumerHasPenalty: Boolean
-    ): Double {
-        val cubicMeterUsed = previousReading - presentReadingValue
-        if (cubicMeterUsed < 0) {
-            Log.e("CalculateBill", "Cubic meter used is negative. This is an invalid state.")
-            return 0.0
-        }
-        var consumptionCharge = cubicMeterUsed * rate
-
-        if (consumerHasActiveLoan) {
-            consumptionCharge += waterMeterDetails.meterloanFee
-        }
-        if (consumerHasPenalty) {
-            consumptionCharge += waterMeterDetails.penaltyCharge
-        }
-
-        return consumptionCharge
     }
 
     fun fetchLatestReadingDetailsForConsumer(consumerAccountNumber: String) {
         viewModelScope.launch {
-            if (_consumerForLatestReading.value == null) {
-                val result = consumerRepository.getConsumerByAccountNumber(consumerAccountNumber)
-                result.fold(
-                    onSuccess = { consumer ->
-                        _consumerForLatestReading.value = consumer
-                    },
-                    onFailure = { e ->
-                        Log.e("MeterReadingViewModel", "Failed to fetch consumer", e)
-                    }
-                )
+            meterReadingRepository.getReadingsForConsumer(consumerAccountNumber).onSuccess { readings ->
+                _currentMeterReadingDetails.value = readings.firstOrNull()
+            }.onFailure { e ->
+                _currentMeterReadingDetails.value = null
+                _saveStatus.value = SaveReadingStatus.Error("Failed to fetch readings: ${e.message}")
             }
-
-            val result = meterReadingRepository.getReadingsForConsumer(consumerAccountNumber)
-            result.fold(
-                onSuccess = { readingsList ->
-                    val latestReading = readingsList.maxByOrNull { it.readingDate }
-                    _currentMeterReadingDetails.value = latestReading
-                    if (latestReading != null) {
-                        Log.d("MeterReadingViewModel", "Fetched latest meter reading: ${latestReading.readingID}")
-                    } else {
-                        Log.d("MeterReadingViewModel", "No readings found for consumer $consumerAccountNumber")
-                    }
-                },
-                onFailure = { exception ->
-                    Log.e("MeterReadingViewModel", "Error fetching latest reading", exception)
-                    _currentMeterReadingDetails.value = null
-                }
-            )
         }
     }
 
@@ -246,17 +233,36 @@ class MeterReadingViewModel @Inject constructor(
         }
     }
 
-    fun refreshMeterReadings() {
-        fetchAllReadings() // Simply call the existing logic
+    private fun fetchReadingsBasedOnUserArea() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val currentUserEmail = userRepository.getCurrentUserEmail()
+            var userAreaOffice: String? = null
+
+            if (currentUserEmail != null) {
+                userRepository.fetchUserDataByEmail(currentUserEmail).fold(
+                    onSuccess = { userData -> userAreaOffice = userData?.areaOffice },
+                    onFailure = { Log.e("MeterReadingVM", "Failed to fetch user data to get area office.") }
+                )
+            }
+
+            val result = meterReadingRepository.getAllReadings(userAreaOffice)
+            result.fold(
+                onSuccess = { readings ->
+                    _rawMeterReadings.value = readings
+                    Log.d("MeterReadingViewModel", "Fetched ${readings.size} meter readings (Area: ${userAreaOffice ?: "All"})")
+                },
+                onFailure = { exception ->
+                    Log.e("MeterReadingViewModel", "Error fetching readings (Area: ${userAreaOffice ?: "All"})", exception)
+                    _rawMeterReadings.value = emptyList()
+                }
+            )
+            _isLoading.value = false
+        }
     }
 
-    // Sort readings by date (client-side, as UI toggle)
-    fun sortReadingsByDate(latestFirst: Boolean) {
-        _allMeterReadings.value = if (latestFirst) {
-            _allMeterReadings.value.sortedByDescending { it.readingDate }
-        } else {
-            _allMeterReadings.value.sortedBy { it.readingDate }
-        }
+    fun refreshMeterReadings() {
+        fetchReadingsBasedOnUserArea()
     }
 
     // Clear all readings
@@ -272,6 +278,55 @@ class MeterReadingViewModel @Inject constructor(
                     Log.e("MeterReadingViewModel", "Error clearing all readings", exception)
                 }
             )
+        }
+    }
+
+    fun clearReadingsForCurrentUserInArea() {
+        viewModelScope.launch {
+            _isLoading.value = true // Indicate loading state
+            val currentUserEmail = userRepository.getCurrentUserEmail() // Or get full UserData
+
+            if (currentUserEmail == null) {
+                Log.w("MeterReadingVM", "Cannot clear readings: User email not found.")
+                // Optionally set an error message for the UI
+                addNotification("Clear Failed", "User not logged in. Cannot clear readings.", false)
+                _isLoading.value = false
+                return@launch
+            }
+
+            userRepository.fetchUserDataByEmail(currentUserEmail).fold(
+                onSuccess = { userData ->
+                    val userIdToClear = userRepository.getCurrentUserId() // Get Firebase Auth UID
+                    val areaOfficeToClear = userData?.areaOffice
+
+                    if (userIdToClear != null && !areaOfficeToClear.isNullOrBlank()) {
+                        Log.d("MeterReadingVM", "Clearing readings for User ID: $userIdToClear in Area: $areaOfficeToClear")
+                        val result = meterReadingRepository.deleteReadingsForUserInArea(userIdToClear, areaOfficeToClear)
+                        result.fold(
+                            onSuccess = {
+                                Log.d("MeterReadingVM", "Successfully cleared readings for current user in their area.")
+                                // Important: Refresh the list of readings displayed in the UI
+                                fetchReadingsBasedOnUserArea()
+                                addNotification("Readings Cleared", "Your readings in $areaOfficeToClear have been removed from this device.", true)
+                                // Your existing method to refresh/fetch
+                            },
+                            onFailure = { exception ->
+                                Log.e("MeterReadingVM", "Error clearing readings for current user in area.", exception)
+                                addNotification("Clear Failed", "Could not remove your readings in $areaOfficeToClear.", false)
+                            }
+                        )
+                    } else {
+                        Log.w("MeterReadingVM", "Cannot clear readings: User ID or Area Office is missing. UserID: $userIdToClear, Area: $areaOfficeToClear")
+                        addNotification("Clear Failed", "User data incomplete. Cannot clear readings.", false)
+                        // Optionally set an error message for the UI
+                    }
+                },
+                onFailure = { userFetchError ->
+                    Log.e("MeterReadingVM", "Failed to fetch user data for clearing readings.", userFetchError)
+                    addNotification("Clear Failed", "Could not fetch user data to clear readings.", false)
+                }
+            )
+            _isLoading.value = false
         }
     }
 
@@ -315,22 +370,30 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     private fun addNotification(title: String, message: String, isSuccess: Boolean) {
-        val newNotification = SyncNotification(
-            title = title,
-            message = message,
-            isSuccess = isSuccess,
-            isRead = false // New notifications are unread by default
-        )
-        _syncNotifications.update { currentNotifications ->
-            listOf(newNotification) + currentNotifications
+        viewModelScope.launch {
+            val currentUserId = userRepository.getCurrentUserId() // << GET CURRENT USER ID
+            if (currentUserId == null) {
+                Log.w("MeterReadingVM", "Cannot add notification, user not logged in.")
+                // Optionally, you might still want to create a "guest" notification or log this issue.
+                return@launch
+            }
+            val newNotification = SyncNotification(
+                title = title,
+                message = message,
+                isSuccess = isSuccess,
+                isRead = false,
+                userId = currentUserId
+            )
+            notificationRepository.saveNotification(newNotification)
+            // StateFlow observing the DB will update UI automatically
         }
     }
 
     fun markAllNotificationsAsRead() {
-        _syncNotifications.update { currentNotifications ->
-            currentNotifications.map { it.copy(isRead = true) }
+        viewModelScope.launch {
+            // This will now use the repository method that operates on the current user's notifications
+            notificationRepository.markAllNotificationsAsReadForCurrentUserInDb() // << MODIFIED
         }
-        // The unreadNotificationCount will automatically update due to the combine operator
     }
 
     fun clearSyncMessage() {
@@ -338,7 +401,8 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun clearAllNotifications() {
-        _syncNotifications.value = emptyList()
+        viewModelScope.launch {
+            notificationRepository.clearAllNotificationsForCurrentUserFromDb()
+        }
     }
-
 }

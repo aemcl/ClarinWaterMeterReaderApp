@@ -6,6 +6,7 @@ import java.util.Locale
 
 data class SyncNotification(
     val id: String = java.util.UUID.randomUUID().toString(), // Unique ID for each notification
+    val userId: String,
     val title: String,
     val message: String,
     val timestamp: Long = System.currentTimeMillis(),

@@ -207,7 +207,7 @@ fun InputField(
 
 //for meter reading details
 @Composable
-fun DetailItem(label: String, value: String, textColor: Color = MaterialTheme.colorScheme.primary) {
+fun DetailItem(label: String, value: String, textColor: Color = MaterialTheme.colorScheme.secondary) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -2,6 +2,8 @@ package com.example.watermeterreader.room
 
 import android.content.Context
 import androidx.room.Room
+import androidx.work.WorkManager
+import com.example.watermeterreader.notifications.SyncNotificationDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -13,19 +15,29 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
     @Provides
-    @Singleton // Ensures only one instance of the database is created
-    fun provideAppDatabase(@ApplicationContext appContext: Context): AppDatabase {
+    @Singleton
+    fun provideMeterReadingDatabase(@ApplicationContext appContext: Context): MeterReadingDatabase {
         return Room.databaseBuilder(
             appContext,
-            AppDatabase::class.java,
-            "water_meter_reader_database" // Name your database
-        ).build()
+            MeterReadingDatabase::class.java,
+            "water_meter_reader_database"
+        )
+            .fallbackToDestructiveMigration(false)
+            .build()
+    }
+    @Provides
+    fun provideMeterReadingDao(database: MeterReadingDatabase): MeterReadingDao {
+        return database.meterReadingDao()
+    }
+    @Provides
+    @Singleton
+    fun provideWorkManager(@ApplicationContext appContext: Context): WorkManager {
+        return WorkManager.getInstance(appContext)
     }
 
     @Provides
-    // No need for @Singleton here if AppDatabase is @Singleton,
-    // as Dagger will reuse the AppDatabase instance.
-    fun provideMeterReadingDao(appDatabase: AppDatabase): MeterReadingDAO {
-        return appDatabase.meterReadingDao()
+    @Singleton
+    fun provideNotificationDao(database: MeterReadingDatabase): SyncNotificationDao {
+        return database.syncNotificationDao()
     }
 }

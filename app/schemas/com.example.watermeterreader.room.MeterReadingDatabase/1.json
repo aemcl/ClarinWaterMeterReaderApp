@@ -1,0 +1,109 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "fc6da341950ba7bd3a7331c772bc8fd0",
+    "entities": [
+      {
+        "tableName": "meter_readings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`meterSerial` TEXT NOT NULL, `consumerAccountNumber` TEXT NOT NULL, `presentReading` REAL NOT NULL, `previousReading` REAL NOT NULL, `cubicMeterUsed` REAL NOT NULL, `amount` REAL NOT NULL, `meterLoan` REAL NOT NULL, `otherCharges` REAL NOT NULL, `consumerName` TEXT NOT NULL, `consumerAddress` TEXT NOT NULL, `billingPeriod` TEXT NOT NULL, `isSynced` INTEGER NOT NULL, `readingID` TEXT NOT NULL, `readingDate` INTEGER NOT NULL, PRIMARY KEY(`meterSerial`))",
+        "fields": [
+          {
+            "fieldPath": "meterSerial",
+            "columnName": "meterSerial",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consumerAccountNumber",
+            "columnName": "consumerAccountNumber",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "presentReading",
+            "columnName": "presentReading",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previousReading",
+            "columnName": "previousReading",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cubicMeterUsed",
+            "columnName": "cubicMeterUsed",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meterLoan",
+            "columnName": "meterLoan",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "otherCharges",
+            "columnName": "otherCharges",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consumerName",
+            "columnName": "consumerName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consumerAddress",
+            "columnName": "consumerAddress",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "billingPeriod",
+            "columnName": "billingPeriod",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSynced",
+            "columnName": "isSynced",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "readingID",
+            "columnName": "readingID",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "readingDate",
+            "columnName": "readingDate",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "meterSerial"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fc6da341950ba7bd3a7331c772bc8fd0')"
+    ]
+  }
+}

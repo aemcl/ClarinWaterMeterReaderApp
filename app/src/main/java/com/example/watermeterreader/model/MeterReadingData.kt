@@ -7,7 +7,8 @@ data class MeterReadingData(
     val readingID: String = "",
     val consumerName: String,
     val meterSerialNumber: String,                           // Meter identifier
-    val consumerAccountNumber: String,                   // Links to the Consumer
+    val consumerAccountNumber: String,                      // Links to the Consumer
+    val serviceAddress: String = "",
     val previousReading: Int,
     var presentReading: Int,
     var cubicMeterUsed: Int,                           // Calculated: previousReading - presentReading
@@ -16,5 +17,5 @@ data class MeterReadingData(
     val readByUserId: String = "",
     val ratePerCubicMeter: Double
 ){
-    constructor() : this("", "","", "", 0, 0, 0, 0.0, Timestamp.now(), "", 0.0)
+    constructor() : this("", "","", "", "", 0, 0, 0, 0.0, Timestamp.now(), "", 0.0)
 }

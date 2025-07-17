@@ -1,35 +1,14 @@
 package com.example.watermeterreader
+
 import android.annotation.SuppressLint
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,10 +19,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.example.watermeterreader.utils.PrinterSelectionScreen
+import com.example.watermeterreader.utils.RequestBluetoothPermissions
+import com.example.watermeterreader.utils.printReceipt
+import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
-import kotlinx.coroutines.launch
 
 @SuppressLint("DefaultLocale")
 @Composable
@@ -63,12 +45,12 @@ fun Bill(
     var showPrintDialog by remember { mutableStateOf(false) }
     var printStatusMessage by remember { mutableStateOf("") }
     var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) }
+    var selectedPrinter by remember { mutableStateOf<BluetoothConnection?>(null) }
+    var showPrinterSelection by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
 
     RequestBluetoothPermissions()
 
-    // Fetch data
     LaunchedEffect(consumerAccountNumber) {
         if (consumerAccountNumber.isBlank()) {
             errorMessage = "Invalid account number provided."
@@ -88,7 +70,6 @@ fun Bill(
         }
     }
 
-    // Print dialog
     if (showPrintDialog) {
         AlertDialog(
             onDismissRequest = { showPrintDialog = false },
@@ -164,7 +145,13 @@ fun Bill(
                     DetailItem("Consumer Name", consumer?.consumerName ?: "N/A")
                     DetailItem("Service Address", consumer?.serviceAddress ?: "N/A")
                     DetailItem("Consumer Type", consumer?.consumerType ?: "N/A")
-                    DetailItem("Billing Period", "${waterMeterDetails?.billingPeriodMonthFrom} ${waterMeterDetails?.billingPeriodDayFrom}, ${waterMeterDetails?.billingPeriodYearFrom} - ${waterMeterDetails?.billingPeriodMonthTo} ${waterMeterDetails?.billingPeriodDayTo}, ${waterMeterDetails?.billingPeriodYearTo}")
+                    DetailItem(
+                        "Billing Period",
+                        waterMeterDetails?.let {
+                            "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
+                                    "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
+                        } ?: "N/A"
+                    )
                     DetailItem("Meter Loan", consumer?.meterloan?.formatAsCurrency() ?: "N/A")
                     DetailItem("Other Charges", consumer?.otherCharges?.formatAsCurrency() ?: "N/A")
                     DetailItem("Previous Reading", meterReading?.previousReading?.toString() ?: "N/A")
@@ -196,9 +183,10 @@ fun Bill(
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = {
-                            coroutineScope.launch {
+                            if (consumer != null && meterReading != null) {
                                 printReceipt(
                                     context = context,
+                                    printerConnection = selectedPrinter,
                                     consumer = consumer!!,
                                     meterReading = meterReading!!,
                                     waterMeterDetails = waterMeterDetails,
@@ -208,9 +196,14 @@ fun Bill(
                                         showPrintDialog = true
                                     }
                                 )
+                            } else {
+                                printStatusMessage = "Consumer or meter reading data missing"
+                                isPrintingSuccess = false
+                                showPrintDialog = true
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = consumer != null && meterReading != null
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -221,11 +214,21 @@ fun Bill(
                                 contentDescription = "Print",
                                 modifier = Modifier.size(20.dp)
                             )
-                            Text("Print Bill", fontSize = 16.sp)
+                            Text("Print Bill")
                         }
                     }
                 }
             }
         }
+        if (showPrinterSelection) {
+            PrinterSelectionScreen { printer ->
+                selectedPrinter = printer
+                showPrinterSelection = false
+            }
+        }
     }
+}
+
+fun Double.formatAsCurrency(): String {
+    return String.format("₱%.2f", this)
 }

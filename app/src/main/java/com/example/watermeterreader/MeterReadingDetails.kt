@@ -1,11 +1,7 @@
 package com.example.watermeterreader
 
+
 import android.annotation.SuppressLint
-import android.content.pm.PackageManager
-import android.os.Build
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
@@ -33,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,15 +38,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
+import com.example.watermeterreader.utils.PrinterSelectionScreen
+import com.example.watermeterreader.utils.RequestBluetoothPermissions
+import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
-import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -61,22 +58,21 @@ fun MeterReadingDetails(
     consumerViewModel: ConsumerViewModel = hiltViewModel(),
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
-    userViewModel: UserViewModel = hiltViewModel(),
     consumerAccountNumber: String
 ) {
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val meterReading by meterReadingViewModel.currentMeterReadingDetails.collectAsStateWithLifecycle()
     val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
-    val currentUserData by userViewModel.userData.collectAsStateWithLifecycle()
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedPrinter by remember { mutableStateOf<BluetoothConnection?>(null) }
+    var showPrinterSelection by remember { mutableStateOf(false) }
     var showPrintDialog by remember { mutableStateOf(false) }
     var printStatusMessage by remember { mutableStateOf("") }
     var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) }
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
 
+    val context = LocalContext.current
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
     // Request Bluetooth permissions
@@ -164,19 +160,26 @@ fun MeterReadingDetails(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    DetailItem("Meter Serial Number:", consumer?.meterSerialNumber ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Account Number:", consumer?.consumerAccountNumber ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Consumer Name:", consumer?.consumerName ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Service Address:", consumer?.serviceAddress ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A", MaterialTheme.colorScheme.onSurface)
+                    DetailItem("Meter Serial Number:", consumer?.meterSerialNumber ?: "N/A")
+                    DetailItem("Account Number:", consumer?.consumerAccountNumber ?: "N/A")
+                    DetailItem("Consumer Name:", consumer?.consumerName ?: "N/A")
+                    DetailItem("Service Address:", consumer?.serviceAddress ?: "N/A")
+                    DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A")
+                    DetailItem(
+                        "Billing Period",
+                        waterMeterDetails?.let {
+                            "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
+                                    "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
+                        } ?: "N/A"
+                    )
                     Text("\n")
-                    DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Previous Reading:", meterReading?.previousReading?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Present Reading:", meterReading?.presentReading?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Cubic Meter Used:", meterReading?.cubicMeterUsed?.toString() ?: "N/A", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Rate Applied (₱/m³):", "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}", MaterialTheme.colorScheme.onSurface)
-                    DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A", MaterialTheme.colorScheme.onSurface)
+                    DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")
+                    DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}")
+                    DetailItem("Previous Reading:", meterReading?.previousReading?.toString() ?: "N/A")
+                    DetailItem("Present Reading:", meterReading?.presentReading?.toString() ?: "N/A")
+                    DetailItem("Cubic Meter Used:", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
+                    DetailItem("Rate Applied (₱/m³):", "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}")
+                    DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -203,15 +206,19 @@ fun MeterReadingDetails(
                     ) {
                         Button(
                             onClick = { navController.navigate("${Routes.seebill}/$consumerAccountNumber") },
-                            colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary)
+                            colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary),
+                            enabled = consumerAccountNumber.isNotBlank(),
+                            modifier = Modifier.width(150.dp)
                         ) {
                             Text("See Bill", fontSize = 20.sp)
                         }
                         Button(
                             onClick = {
-                                coroutineScope.launch {
+                                showPrinterSelection = true
+                                if (consumer != null && meterReading != null) {
                                     printReceipt(
                                         context = context,
+                                        printerConnection = selectedPrinter,
                                         consumer = consumer!!,
                                         meterReading = meterReading!!,
                                         waterMeterDetails = waterMeterDetails,
@@ -221,8 +228,14 @@ fun MeterReadingDetails(
                                             showPrintDialog = true
                                         }
                                     )
+                                } else {
+                                    printStatusMessage = "Consumer or meter reading data missing"
+                                    isPrintingSuccess = false
+                                    showPrintDialog = true
                                 }
-                            }
+                            },
+                            modifier = Modifier.width(150.dp),
+                            enabled = consumer != null && meterReading != null
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
@@ -240,65 +253,11 @@ fun MeterReadingDetails(
                 }
             }
         }
-    }
-}
-@Composable
-fun RequestBluetoothPermissions(
-    onPermissionsResult: (Boolean) -> Unit = {} // Callback to notify parent composable
-) {
-    val context = LocalContext.current
-    var showPermissionDeniedDialog by remember { mutableStateOf(false) }
-
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions.all { it.value }) {
-            onPermissionsResult(true)
-            Toast.makeText(context, "Bluetooth permissions granted", Toast.LENGTH_SHORT).show()
-        } else {
-            showPermissionDeniedDialog = true
-            onPermissionsResult(false)
-        }
-    }
-
-    // Permission dialog
-    if (showPermissionDeniedDialog) {
-        AlertDialog(
-            onDismissRequest = { showPermissionDeniedDialog = false },
-            title = { Text("Permissions Required") },
-            text = { Text("This app needs Bluetooth permissions to print receipts. Please grant them in Settings.") },
-            confirmButton = {
-                TextButton(onClick = { showPermissionDeniedDialog = false }) {
-                    Text("OK")
-                }
+        if (showPrinterSelection) {
+            PrinterSelectionScreen { printer ->
+                selectedPrinter = printer
+                showPrinterSelection = false
             }
-        )
-    }
-
-    LaunchedEffect(Unit) {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(
-                android.Manifest.permission.BLUETOOTH,
-                android.Manifest.permission.BLUETOOTH_ADMIN,
-                android.Manifest.permission.BLUETOOTH_CONNECT,
-                android.Manifest.permission.BLUETOOTH_SCAN
-            )
-        } else {
-            arrayOf(
-                android.Manifest.permission.BLUETOOTH,
-                android.Manifest.permission.BLUETOOTH_ADMIN
-            )
-        }
-
-        // Only request permissions that haven't been granted
-        val permissionsToRequest = permissions.filter {
-            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-        }.toTypedArray()
-
-        if (permissionsToRequest.isNotEmpty()) {
-            launcher.launch(permissionsToRequest)
-        } else {
-            onPermissionsResult(true)
         }
     }
 }
