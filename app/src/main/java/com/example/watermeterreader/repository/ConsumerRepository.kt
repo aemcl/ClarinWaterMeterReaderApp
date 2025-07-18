@@ -1,9 +1,14 @@
 package com.example.watermeterreader.repository
 
+import android.content.Context
 import android.icu.text.ListFormatter
 import android.util.Log
 import androidx.room.Query
 import com.example.watermeterreader.model.Consumer
+import com.example.watermeterreader.room.ConsumerDao
+import com.example.watermeterreader.room.toConsumer
+import com.example.watermeterreader.room.toEntity
+import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -11,54 +16,72 @@ import javax.inject.Singleton
 
 @Singleton
 class ConsumerRepository @Inject constructor(
-    private val db: FirebaseFirestore
+    private val db: FirebaseFirestore,
+    private val context: Context,
+    val consumerDao: ConsumerDao
 ){
     private val consumersCollection = db.collection("consumers")
 
     suspend fun searchConsumer(query: String, userAreaOffice: String): Result<Consumer> {
-        if (userAreaOffice.isBlank()){
+        if (userAreaOffice.isBlank()) {
             Log.w("ConsumerRepository", "User area office is blank, cannot filter by area.")
             return Result.failure(Exception("User area office not provided for search."))
         }
         return try {
-            // searching by consumer name
-            Log.d("ConsumerRepository", "Searching for consumer name: '$query' in area: '$userAreaOffice'")
-            val nameSnapshot = consumersCollection
-                .whereEqualTo("consumerName", query)
-                .whereEqualTo("serviceAddress", userAreaOffice)
-//                .limit(1)
-                .get()
-                .await()
-            if (!nameSnapshot.isEmpty) {
-                val consumer = nameSnapshot.documents.first().toObject(Consumer::class.java)
-                if (consumer != null) {
-                    Log.d("ConsumerRepository", "Found consumer by name: ${consumer.consumerName} in area: ${consumer.serviceAddress}")
-                    return Result.success(consumer)
+            // Try local database first
+            val localConsumerByName = consumerDao.searchConsumersByName(query, userAreaOffice)
+                .firstOrNull { it.consumerName == query }
+            if (localConsumerByName != null) {
+                Log.d("ConsumerRepository", "Found consumer by name locally: ${localConsumerByName.consumerName}")
+                return Result.success(localConsumerByName.toConsumer())
+            }
+
+            val serialNumber = query.toIntOrNull()?.toString()
+            if (serialNumber != null) {
+                val localConsumerBySerial = consumerDao.searchConsumersBySerial(serialNumber, userAreaOffice)
+                    .firstOrNull { it.meterSerialNumber == serialNumber }
+                if (localConsumerBySerial != null) {
+                    Log.d("ConsumerRepository", "Found consumer by serial locally: ${localConsumerBySerial.meterSerialNumber}")
+                    return Result.success(localConsumerBySerial.toConsumer())
                 }
             }
 
-            Log.d("ConsumerRepository", "No consumer found by name '$query' in area '$userAreaOffice'")
-
-            // searching by meter serial number
-            val serialNumber = query.toIntOrNull()
-            if (serialNumber != null) {
-                Log.d("ConsumerRepository", "Searching for meter serial: '$serialNumber' in area: '$userAreaOffice'")
-                val serialSnapshot = consumersCollection
-//                    .whereEqualTo("meterSerialNumber", serialNumber) //if meterSerialNumber is stored as Number
-                    .whereEqualTo("meterSerialNumber", query) //if meterSerialNumber is stored as String
+            // Only attempt Firestore if online
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                Log.d("ConsumerRepository", "Searching for consumer name: '$query' in area: '$userAreaOffice'")
+                val nameSnapshot = consumersCollection
+                    .whereEqualTo("consumerName", query)
                     .whereEqualTo("serviceAddress", userAreaOffice)
-//                    .limit(1)
                     .get()
                     .await()
-                if (!serialSnapshot.isEmpty) {
-                    val consumer = serialSnapshot.documents.first().toObject(Consumer::class.java)
+                if (!nameSnapshot.isEmpty) {
+                    val consumer = nameSnapshot.documents.first().toObject(Consumer::class.java)
                     if (consumer != null) {
-                        Log.d("ConsumerRepository", "Found consumer by serial: ${consumer.meterSerialNumber} in area: ${consumer.serviceAddress}")
+                        consumerDao.insert(consumer.toEntity()) // Cache locally
+                        Log.d("ConsumerRepository", "Found consumer by name: ${consumer.consumerName} in area: ${consumer.serviceAddress}")
                         return Result.success(consumer)
                     }
                 }
-                Log.d("ConsumerRepository", "No consumer found by serial '$query' in area '$userAreaOffice'")
+
+                if (serialNumber != null) {
+                    Log.d("ConsumerRepository", "Searching for meter serial: '$serialNumber' in area: '$userAreaOffice'")
+                    val serialSnapshot = consumersCollection
+                        .whereEqualTo("meterSerialNumber", serialNumber)
+                        .whereEqualTo("serviceAddress", userAreaOffice)
+                        .get()
+                        .await()
+                    if (!serialSnapshot.isEmpty) {
+                        val consumer = serialSnapshot.documents.first().toObject(Consumer::class.java)
+                        if (consumer != null) {
+                            consumerDao.insert(consumer.toEntity()) // Cache locally
+                            Log.d("ConsumerRepository", "Found consumer by serial: ${consumer.meterSerialNumber} in area: ${consumer.serviceAddress}")
+                            return Result.success(consumer)
+                        }
+                    }
+                }
             }
+
+            Log.d("ConsumerRepository", "No consumer found for query '$query' in area '$userAreaOffice'")
             Result.failure(Exception("Consumer not found"))
         } catch (e: Exception) {
             Log.e("ConsumerRepository", "Error searching consumer", e)
@@ -68,20 +91,31 @@ class ConsumerRepository @Inject constructor(
 
     suspend fun getConsumerByAccountNumber(accountNumber: String): Result<Consumer> {
         return try {
-            Log.d("ConsumerRepository", "Attempting to fetch consumer with account number: $accountNumber")
-            // Query the consumers collection where consumerAccountNumber field matches
-            val snapshot = consumersCollection
-                .whereEqualTo("consumerAccountNumber", accountNumber)
-                .limit(1)
-                .get()
-                .await()
-            val consumer = snapshot.documents.firstOrNull()?.toObject(Consumer::class.java)
-            if (consumer != null) {
-                Result.success(consumer)
-            } else {
-                Result.failure(Exception("Consumer not found for account number: $accountNumber"))
+            // Try local database first
+            val localConsumer = consumerDao.getConsumerByAccountNumber(accountNumber)
+            if (localConsumer != null) {
+                Log.d("ConsumerRepository", "Found consumer locally for account number: $accountNumber")
+                return Result.success(localConsumer.toConsumer())
             }
+
+            // Only attempt Firestore if online
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                Log.d("ConsumerRepository", "Attempting to fetch consumer with account number: $accountNumber from Firestore")
+                val snapshot = consumersCollection
+                    .whereEqualTo("consumerAccountNumber", accountNumber)
+                    .limit(1)
+                    .get()
+                    .await()
+                val consumer = snapshot.documents.firstOrNull()?.toObject(Consumer::class.java)
+                if (consumer != null) {
+                    consumerDao.insert(consumer.toEntity()) // Cache locally
+                    return Result.success(consumer)
+                }
+            }
+
+            Result.failure(Exception("Consumer not found for account number: $accountNumber"))
         } catch (e: Exception) {
+            Log.e("ConsumerRepository", "Error fetching consumer by account number", e)
             Result.failure(e)
         }
     }
@@ -89,37 +123,52 @@ class ConsumerRepository @Inject constructor(
     suspend fun searchConsumersByQuery(query: String, userAreaOffice: String): Result<List<Consumer>> {
         if (userAreaOffice.isBlank()) {
             Log.w("ConsumerRepository", "User area office is blank for suggestions, returning empty.")
-            return Result.success(emptyList()) // Or Result.failure, depending on desired behavior
+            return Result.success(emptyList())
         }
         return try {
-            // Query for consumers where consumerName contains the query AND serviceAddress matches
-            val nameQuery = db.collection("consumers")
-                .whereEqualTo("serviceAddress", userAreaOffice) // Filter by area
-                .orderBy("consumerName") // Firestore requires orderBy for range filters on a different field
-                .startAt(query)
-                .endAt(query + "\uf8ff")
-                .limit(5)
-                .get()
-                .await()
+            // Try local database first
+            val localConsumersByName = consumerDao.searchConsumersByName(query, userAreaOffice)
+            val localConsumersBySerial = consumerDao.searchConsumersBySerial(query, userAreaOffice)
+            val localConsumers = (localConsumersByName + localConsumersBySerial)
+                .distinctBy { it.consumerAccountNumber }
+                .map { it.toConsumer() }
+            if (localConsumers.isNotEmpty()) {
+                Log.d("ConsumerRepository", "Found ${localConsumers.size} local suggestions for query '$query' in area '$userAreaOffice'")
+                return Result.success(localConsumers.take(5))
+            }
 
-            // Query for consumers where meterSerialNumber contains the query ListFormatter.Type.AND serviceAddress matches
-            val serialQuery = db.collection("consumers")
-                .whereEqualTo("serviceAddress", userAreaOffice) // Filter by area
-                .orderBy("meterSerialNumber") // Firestore requires orderBy for range filters on a different field
-                .startAt(query)
-                .endAt(query + "\uf8ff")
-                .limit(5)
-                .get()
-                .await()
+            // Only attempt Firestore if online
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                val nameQuery = db.collection("consumers")
+                    .whereEqualTo("serviceAddress", userAreaOffice)
+                    .orderBy("consumerName")
+                    .startAt(query)
+                    .endAt(query + "\uf8ff")
+                    .limit(5)
+                    .get()
+                    .await()
 
-            // Combine results and remove duplicates
-            val consumers = (nameQuery.documents + serialQuery.documents)
-                .distinctBy { it.id }
-                .mapNotNull { it.toObject(Consumer::class.java) }
-            Log.d("ConsumerRepository", "Found ${consumers.size} suggestions for query '$query' in area '$userAreaOffice'")
-            Result.success(consumers)
+                val serialQuery = db.collection("consumers")
+                    .whereEqualTo("serviceAddress", userAreaOffice)
+                    .orderBy("meterSerialNumber")
+                    .startAt(query)
+                    .endAt(query + "\uf8ff")
+                    .limit(5)
+                    .get()
+                    .await()
+
+                val consumers = (nameQuery.documents + serialQuery.documents)
+                    .distinctBy { it.id }
+                    .mapNotNull { it.toObject(Consumer::class.java) }
+                consumers.forEach { consumerDao.insert(it.toEntity()) } // Cache locally
+                Log.d("ConsumerRepository", "Found ${consumers.size} suggestions for query '$query' in area '$userAreaOffice'")
+                Result.success(consumers)
+            } else {
+                Result.success(emptyList())
+            }
         } catch (e: Exception) {
-            Result.failure(e)
+            Log.e("ConsumerRepository", "Error fetching suggestions", e)
+            Result.success(emptyList()) // Return empty list instead of failing
         }
     }
 }

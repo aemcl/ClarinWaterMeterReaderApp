@@ -38,6 +38,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,7 @@ fun MeterReading(
     val waterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
     val loggedInUser by userViewModel.userData.collectAsStateWithLifecycle()
     val consumerSuggestions by consumerViewModel.consumerSuggestions.collectAsStateWithLifecycle()
+    val saveStatus by meterReadingViewModel.saveStatus.collectAsStateWithLifecycle()
 
     var searchInput by remember { mutableStateOf("") }
     var isChecked by remember { mutableStateOf(false) }
@@ -93,11 +95,11 @@ fun MeterReading(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val digitFocusRequesters = List(digits) { remember { FocusRequester() } }
-
     val digitStates = List(digits) { remember { mutableStateOf("") } }
-    val presentReading = digitStates.joinToString("") { it.value }
+    val presentReading by remember {
+        derivedStateOf { digitStates.joinToString("") { it.value } }
+    }
     val context = LocalContext.current
-    val saveStatus by meterReadingViewModel.saveStatus.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(saveStatus) {
@@ -119,28 +121,33 @@ fun MeterReading(
                 showErrorDialog = true
                 meterReadingViewModel.resetSaveStatus()
             }
-            SaveReadingStatus.Loading -> { /* ... */ }
-            SaveReadingStatus.Idle -> { /* ... */ }
+            else -> Unit
         }
     }
 
-    var isReadingLogicallyCorrect by remember { mutableStateOf(false) }
-
-    LaunchedEffect(presentReading, consumer) {
-        val currentReading = presentReading.toIntOrNull()
-        val previousReadingFromConsumer = consumer?.lastRecordedReading
-        isReadingLogicallyCorrect = if (currentReading != null && previousReadingFromConsumer != null) {
-            previousReadingFromConsumer > currentReading
-        } else {
-            false
+    val isReadingLogicallyCorrect by remember(consumer, presentReading){
+        derivedStateOf {
+            val currentReading = presentReading.toIntOrNull()
+            val previousReadingFromConsumer = consumer?.lastRecordedReading
+            currentReading != null && previousReadingFromConsumer != null && previousReadingFromConsumer > currentReading
         }
     }
 
-    val isSubmitEnabled = isChecked &&
-            isReadingLogicallyCorrect &&
-            presentReading.length == digits &&
-            presentReading.all { it.isDigit() } &&
-            consumer != null
+    val isSubmitEnabled by remember(isChecked, isReadingLogicallyCorrect, presentReading, consumer) {
+        derivedStateOf {
+            isChecked &&
+                    isReadingLogicallyCorrect &&
+                    presentReading.length == digits &&
+                    presentReading.all { it.isDigit() } &&
+                    consumer != null
+        }
+    }
+
+    LaunchedEffect(consumer, waterDetails) {
+        if (consumer != null && waterDetails != null) {
+            meterReadingViewModel.prepareForNewReading(consumer!!, waterDetails!!)
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -159,11 +166,6 @@ fun MeterReading(
             )
         }
     ) {paddingValues->
-        LaunchedEffect(consumer, waterDetails) {
-            if (consumer != null && waterDetails != null) {
-                meterReadingViewModel.prepareForNewReading(consumer!!, waterDetails!!)
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -213,38 +215,13 @@ fun MeterReading(
                                     val newDigit = newValue.filter { it.isDigit() }.take(1)
                                     state.value = newDigit
 
-                                    if (newDigit.isNotEmpty()) {
-                                        if (index < digits - 1) {
-                                            digitFocusRequesters[index + 1].requestFocus()
-                                        } else {
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                        }
+                                    if (newDigit.isNotEmpty() && index < digits - 1) {
+                                        digitFocusRequesters[index + 1].requestFocus()
+                                    } else if (newDigit.isEmpty() && index > 0) {
+                                        digitFocusRequesters[index - 1].requestFocus()
                                     } else {
-                                        if (index > 0) {
-                                            digitFocusRequesters[index - 1].requestFocus()
-                                        }
-                                    }
-
-                                    if (newValue.length > 1 && newValue.all { it.isDigit() }) {
-                                        val pastedDigits = newValue.toCharArray()
-                                        var currentPastedIndex = 1
-                                        for (i in (index + 1) until digits) {
-                                            if (currentPastedIndex < pastedDigits.size) {
-                                                digitStates[i].value = pastedDigits[currentPastedIndex].toString()
-                                                currentPastedIndex++
-                                            } else {
-                                                break
-                                            }
-                                        }
-
-                                        val lastFilledIndex = minOf(index + pastedDigits.size -1 , digits - 1)
-                                        if (lastFilledIndex < digits - 1 && digitStates[lastFilledIndex + 1].value.isEmpty()) {
-                                            digitFocusRequesters[lastFilledIndex + 1].requestFocus()
-                                        } else {
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                        }
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
                                     }
                                 },
                                 modifier = Modifier
@@ -254,18 +231,7 @@ fun MeterReading(
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                         shape = RoundedCornerShape(8.dp)
                                     )
-                                    .focusRequester(digitFocusRequesters[index])
-                                    .onKeyEvent { event ->
-                                        if (event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
-                                            event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DEL &&
-                                            state.value.isEmpty() &&
-                                            index > 0
-                                        ) {
-                                            digitFocusRequesters[index - 1].requestFocus()
-                                            return@onKeyEvent true
-                                        }
-                                        false
-                                    },
+                                    .focusRequester(digitFocusRequesters[index]),
                                 textStyle = MaterialTheme.typography.headlineMedium.copy(
                                     textAlign = TextAlign.Center,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -275,27 +241,16 @@ fun MeterReading(
                                     imeAction = if (index == digits - 1) ImeAction.Done else ImeAction.Next
                                 ),
                                 keyboardActions = KeyboardActions(
-                                    onNext = {
-                                        if (index < digits - 1) {
-                                            digitFocusRequesters[index + 1].requestFocus()
-                                        }
-                                    },
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    }
+                                    onNext = { if (index < digits - 1) digitFocusRequesters[index + 1].requestFocus() },
+                                    onDone = { focusManager.clearFocus(); keyboardController?.hide() }
                                 ),
                                 singleLine = true,
-                                maxLines = 1,
                                 colors = TextFieldDefaults.colors(
-                                    focusedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    unfocusedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     focusedContainerColor = Color.Transparent,
                                     unfocusedContainerColor = Color.Transparent,
                                     cursorColor = MaterialTheme.colorScheme.primary,
                                     focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    disabledIndicatorColor = Color.Transparent
+                                    unfocusedIndicatorColor = Color.Transparent
                                 ),
                                 shape = RoundedCornerShape(8.dp)
                             )
@@ -317,7 +272,6 @@ fun MeterReading(
                         value = searchInput,
                         onValueChange = {
                             searchInput = it
-                            // Pass areaOffice when fetching suggestions
                             loggedInUser?.areaOffice?.let { area ->
                                 if (area.isNotBlank()) {
                                     consumerViewModel.searchConsumerSuggestions(searchInput, area)
@@ -325,15 +279,13 @@ fun MeterReading(
                             }
                             showSuggestions = it.isNotBlank()
                         },
-                        label = { Text("") },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                             .menuAnchor(
                                 type = ExposedDropdownMenuAnchorType.PrimaryEditable,
                                 enabled = true
-                            )
-                            .focusRequester(focusRequester),
+                            ),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent
@@ -361,7 +313,7 @@ fun MeterReading(
                                         meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
                                     }
                                 },
-                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+//                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                             )
                         }
                     }
@@ -372,8 +324,7 @@ fun MeterReading(
                             coroutineScope.launch {
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
-                            }
-                            consumerViewModel.searchConsumer(searchInput, loggedInUser?.areaOffice ?: "") { success ->
+                                consumerViewModel.searchConsumer(searchInput, loggedInUser?.areaOffice ?: "") { success ->
                                 if (success) {
                                     consumer?.consumerAccountNumber?.let { accountNumber ->
                                         meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
@@ -382,6 +333,7 @@ fun MeterReading(
                                     errorMessage = "Consumer not found or invalid search term."
                                     showErrorDialog = true
                                 }
+                            }
                             }
                         },
                         modifier = Modifier
@@ -423,8 +375,7 @@ fun MeterReading(
                         Checkbox(
                             checked = isChecked,
                             onCheckedChange = { isChecked = it },
-                            enabled = isReadingLogicallyCorrect,
-                            modifier = Modifier.padding(end = 1.dp)
+                            enabled = isReadingLogicallyCorrect
                         )
                         Text(
                             text = "I confirm that the reading is correct.",
@@ -440,31 +391,17 @@ fun MeterReading(
                             val currentWaterDetails = waterDetails
                             val readerId = loggedInUser?.userID
 
-                            if (currentConsumer == null) {
-                                errorMessage = "Consumer data not available. Please search for a consumer."
+                            if (currentConsumer == null || currentWaterDetails == null || reading == null || readerId == null) {
+                                errorMessage = when {
+                                    currentConsumer == null -> "Consumer data not available."
+                                    currentWaterDetails == null -> "Water meter configuration not loaded."
+                                    reading == null -> "Invalid reading input."
+                                    else -> "Meter reader information not available."
+                                }
                                 showErrorDialog = true
                                 return@Button
                             }
-                            if (currentWaterDetails == null) {
-                                errorMessage = "Water meter configuration not loaded."
-                                showErrorDialog = true
-                                return@Button
-                            }
-                            if (reading == null) {
-                                errorMessage = "Invalid reading input."
-                                showErrorDialog = true
-                                return@Button
-                            }
-                            if (readerId == null) {
-                                errorMessage = "Meter reader information not available. Please log in."
-                                showErrorDialog = true
-                                return@Button
-                            }
-                            meterReadingViewModel.prepareForNewReading(currentConsumer, currentWaterDetails)
-                            meterReadingViewModel.recordNewReading(
-                                presentReadingValue = reading,
-                                readByUserId = readerId
-                            )
+                            meterReadingViewModel.recordNewReading(reading, readerId)
                         },
                         enabled = isSubmitEnabled,
                         modifier = Modifier

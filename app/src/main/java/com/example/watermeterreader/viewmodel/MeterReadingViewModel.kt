@@ -3,6 +3,8 @@ package com.example.watermeterreader.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.Constraints
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.watermeterreader.model.Consumer
@@ -192,8 +194,13 @@ class MeterReadingViewModel @Inject constructor(
             ).onSuccess { savedReading ->
                 _currentMeterReadingDetails.value = savedReading
                 _saveStatus.value = SaveReadingStatus.Success(savedReading)
-                // Schedule sync
-                val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>().build()
+                // Schedule sync with network constraint
+                val constraints = Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+                val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>()
+                    .setConstraints(constraints)
+                    .build()
                 workManager.enqueue(syncRequest)
             }.onFailure { e ->
                 _saveStatus.value = SaveReadingStatus.Error("Failed to save reading: ${e.message}")

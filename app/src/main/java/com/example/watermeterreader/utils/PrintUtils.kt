@@ -32,6 +32,7 @@ import com.dantsu.escposprinter.textparser.PrinterTextParserImg
 import com.example.watermeterreader.R
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
+import com.example.watermeterreader.model.UserData
 import com.example.watermeterreader.model.WaterMeterDetailsData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -177,6 +178,7 @@ fun printReceipt(
     consumer: Consumer,
     meterReading: MeterReadingData,
     waterMeterDetails: WaterMeterDetailsData?,
+    userData: UserData,
     onResult: (Boolean, String) -> Unit
 ) {
     CoroutineScope(Dispatchers.IO).launch {
@@ -218,39 +220,50 @@ fun printReceipt(
                         "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
             } ?: "N/A"
             // TODO: Customize receipt content here
-            // - Modify the text, alignment, and formatting tags as needed
-            // - Refer to the ESC/POS syntax guide for tags like [L], [C], [R], <font>, <b>, <u>, etc.
             val receiptText = buildString {
-                append("[C]<img>")
+                append("[L]<img>")
                 append(PrinterTextParserImg.bitmapToHexadecimalString(printer, context.resources.getDrawable(R.drawable.logo)))
-                append("</img>\n")
+                append("</img>")
+                append("[C]<font size='normal'>Republic of the Philippines</font></b>\n")
+                append("[C]<font size='normal'>Province of Bohol</font></b>\n")
+                append("[C]<font size='normal'>MUNICIPALITY OF CLARIN</font></b>\n")
                 append("[L]\n")
-                append("[C]<u><font size='big'>METER READING</font></u>\n")
-                append("[L]\n")
-                append("[C]<u type='double'>${format.format(Date())}</u>\n")
-                append("[C]\n")
-                append("[C]================================\n")
-                append("[L]\n")
-                append("[L]<b>Meter Serial</b>[R]${consumer.meterSerialNumber}\n")
-                append("[L]<b>Account No.</b>[R]${consumer.consumerAccountNumber}\n")
-                append("[L]<b>Billing Period</b>[R]$billingPeriod\n")
-                append("[L]\n")
-                append("[L]<b>Previous Reading</b>[R]${meterReading.previousReading}\n")
-                append("[L]<b>Present Reading</b>[R]${meterReading.presentReading}\n")
-                append("[L]<b>Cubic Meters Used</b>[R]${meterReading.cubicMeterUsed}\n")
-                append("[L]\n")
+                append("[C]<b><font size='big'>CLARIN WATERWORKS SYSTEM</font></b>\n")
                 append("[C]--------------------------------\n")
-                append("[R]<b>Rate per m³</b>[R]${String.format("%.2f", meterReading.ratePerCubicMeter)} PHP\n")
-                append("[R]<b>Total Amount</b>[R]${String.format("%.2f", meterReading.amount)} PHP\n")
-                append("[R]<b>Meter Loan</b>[R]${String.format("%.2f", consumer.meterloan)} PHP\n")
-                append("[R]<b>Other Charges</b>[R]${String.format("%.2f", consumer.otherCharges)} PHP\n")
+                append("[C]<b><font size='big-3'>WATER READING AND BILLING</font></b>\n")
+                append("[C]<b><font size='normal'>SERVICE INFORMATION</font></b>\n")
+                append("[L]Account Number:[R]<b>${consumer.consumerAccountNumber}</b>\n")
+                append("[L]Consumer Name:[R]<b>${consumer.consumerName}</b>\n")
+                append("[L]Service Address:[R]<b>${consumer.serviceAddress}</b>\n")
+                append("[L]Consumer Type:[R]<b>${consumer.consumerType}</b>\n")
                 append("[L]\n")
+                append("[C]<b><font size='normal'>METERING INFORMATION</font></b>\n")
+                append("[L]Meter Serial Number:[R]<b>${consumer.meterSerialNumber}</b>\n")
+                append("[L]Present Reading:[R]<b>${meterReading.presentReading}</b>\n")
+                append("[L]Previous Reading:[R]<b>${meterReading.previousReading}</b>\n")
+                append("[L]Cubic Meter Used:[R]<b>${meterReading.cubicMeterUsed}</b>\n")
+                append("[L]\n")
+                append("[C]<b><font size='normal'>BILLING DETAILS</font></b>\n")
+                append("[L]Billing Period:[R]<b>$billingPeriod</b>\n")
+                append("[L]Reading Date:[R]<b>${format.format(Date())}</b>\n")
+                append("[L]Due Date:[R]<b>${waterMeterDetails!!.billingPeriodTo}</b>\n")
+                append("[L]Basic Charge:[R]<b>${String.format("%.2f", meterReading.ratePerCubicMeter)}</b>\n")
+                append("[L]Meter Loan:[R]<b>${String.format("%.2f", consumer.meterloan)}PHP</b>\n")
+                append("[L]Other Charges:[R]<b>${String.format("%.2f", consumer.otherCharges)}PHP</b>\n")
+                append("[C]\n")
+                append("[L]<b>Current Amount Due:</b>[R]${String.format("%.2f", meterReading.amount)} PHP\n")
                 append("[C]================================\n")
                 append("[L]\n")
-                append("[L]<u><font size='tall'>Consumer:</font></u>\n")
-                append("[L]${consumer.consumerName}\n")
-                append("[L]${consumer.serviceAddress}\n")
+                append("[L]Meter Reader:<u>${userData.name}</u>[R]Bill Received:<u>${format.format(Date())}</u>\n")
+                append("[L]No:<b>${meterReading.readingID}<b>[R]Date Received: ${format.format(Date())}\n")
                 append("[L]\n")
+                append("[C]================================\n")
+                append("[L]Reminders:\n")
+                append("[L]1. Please examine the bill carefully, if no complaint is made within 3 days after receipt, the bill is considered true and correct.\n")
+                append("[L]2. Payments must be received not later than the due date to avoid late payment fees and disconnection notices.\n")
+                append("[L]\n")
+                append("[L]\n")
+                append("[C]================================\n")
                 append("[C]<barcode type='ean13' height='10'>${consumer.consumerAccountNumber}</barcode>\n")
                 append("[C]<qrcode size='20'>https://yourwatercompany.com/</qrcode>\n")
             }

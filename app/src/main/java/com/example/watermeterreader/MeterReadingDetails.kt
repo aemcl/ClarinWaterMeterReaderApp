@@ -1,6 +1,5 @@
 package com.example.watermeterreader
 
-
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
@@ -47,6 +47,7 @@ import com.example.watermeterreader.utils.RequestBluetoothPermissions
 import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -58,11 +59,13 @@ fun MeterReadingDetails(
     consumerViewModel: ConsumerViewModel = hiltViewModel(),
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
+    userViewModel: UserViewModel = hiltViewModel(),
     consumerAccountNumber: String
 ) {
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val meterReading by meterReadingViewModel.currentMeterReadingDetails.collectAsStateWithLifecycle()
     val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
+    val userData by userViewModel.userData.collectAsStateWithLifecycle()
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -75,9 +78,6 @@ fun MeterReadingDetails(
     val context = LocalContext.current
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
-    // Request Bluetooth permissions
-    RequestBluetoothPermissions()
-
     // Fetch data
     LaunchedEffect(consumerAccountNumber) {
         if (consumerAccountNumber.isBlank()) {
@@ -85,7 +85,6 @@ fun MeterReadingDetails(
             isLoading = false
             return@LaunchedEffect
         }
-
         isLoading = true
         consumerViewModel.searchConsumerByAccountNumber(consumerAccountNumber) { success ->
             if (success) {
@@ -96,19 +95,6 @@ fun MeterReadingDetails(
             }
             isLoading = false
         }
-    }
-    // Print dialog
-    if (showPrintDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrintDialog = false },
-            title = { Text(if (isPrintingSuccess == true) "Print Success" else "Print Error") },
-            text = { Text(printStatusMessage) },
-            confirmButton = {
-                TextButton(onClick = { showPrintDialog = false }) {
-                    Text("OK")
-                }
-            }
-        )
     }
 
     Scaffold(
@@ -147,7 +133,8 @@ fun MeterReadingDetails(
                     Text(
                         text = errorMessage ?: "An error occurred",
                         color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp) // Added padding for error message
                     )
                 }
             }
@@ -156,7 +143,9 @@ fun MeterReadingDetails(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
-                        .padding(horizontal = 30.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 30.dp)
+                        .padding(bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -172,7 +161,7 @@ fun MeterReadingDetails(
                                     "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
                         } ?: "N/A"
                     )
-                    Text("\n")
+                    Spacer(modifier = Modifier.height(8.dp))
                     DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")
                     DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}")
                     DetailItem("Previous Reading:", meterReading?.previousReading?.toString() ?: "N/A")
@@ -180,6 +169,9 @@ fun MeterReadingDetails(
                     DetailItem("Cubic Meter Used:", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
                     DetailItem("Rate Applied (₱/m³):", "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}")
                     DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -190,14 +182,14 @@ fun MeterReadingDetails(
                             "Current Amount Due: ₱",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(vertical = 45.dp)
                         )
                         Text(
                             String.format("%.2f", meterReading?.amount ?: 0.0),
-                            fontSize = 75.sp,
+                            fontSize = 50.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -208,37 +200,20 @@ fun MeterReadingDetails(
                             onClick = { navController.navigate("${Routes.seebill}/$consumerAccountNumber") },
                             colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary),
                             enabled = consumerAccountNumber.isNotBlank(),
-                            modifier = Modifier.width(150.dp)
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                         ) {
                             Text("See Bill", fontSize = 20.sp)
                         }
                         Button(
                             onClick = {
                                 showPrinterSelection = true
-                                if (consumer != null && meterReading != null) {
-                                    printReceipt(
-                                        context = context,
-                                        printerConnection = selectedPrinter,
-                                        consumer = consumer!!,
-                                        meterReading = meterReading!!,
-                                        waterMeterDetails = waterMeterDetails,
-                                        onResult = { success, message ->
-                                            printStatusMessage = message
-                                            isPrintingSuccess = success
-                                            showPrintDialog = true
-                                        }
-                                    )
-                                } else {
-                                    printStatusMessage = "Consumer or meter reading data missing"
-                                    isPrintingSuccess = false
-                                    showPrintDialog = true
-                                }
                             },
-                            modifier = Modifier.width(150.dp),
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                             enabled = consumer != null && meterReading != null
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center // Center content in button
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Print,
@@ -253,10 +228,47 @@ fun MeterReadingDetails(
                 }
             }
         }
+        if (showPrintDialog) {
+            AlertDialog(
+                onDismissRequest = { showPrintDialog = false },
+                title = { Text(if (isPrintingSuccess == true) "Print Success" else "Print Error") },
+                text = { Text(printStatusMessage) },
+                confirmButton = {
+                    TextButton(onClick = { showPrintDialog = false }) {
+                        Text("OK")
+                    }
+                }
+            )
+        }
+
         if (showPrinterSelection) {
             PrinterSelectionScreen { printer ->
                 selectedPrinter = printer
                 showPrinterSelection = false
+                // Call printReceipt here AFTER a printer is selected
+                if (printer != null && consumer != null && meterReading != null && userData != null) {
+                    printReceipt(
+                        context = context,
+                        printerConnection = printer,
+                        consumer = consumer!!,
+                        meterReading = meterReading!!,
+                        waterMeterDetails = waterMeterDetails,
+                        userData = userData!!,
+                        onResult = { success, message ->
+                            printStatusMessage = message
+                            isPrintingSuccess = success
+                            showPrintDialog = true
+                        }
+                    )
+                } else {
+                    printStatusMessage = when {
+                        printer == null -> "Printer not selected."
+                        consumer == null || meterReading == null -> "Consumer or meter reading data missing."
+                        else -> "User data missing."
+                    }
+                    isPrintingSuccess = false
+                    showPrintDialog = true
+                }
             }
         }
     }

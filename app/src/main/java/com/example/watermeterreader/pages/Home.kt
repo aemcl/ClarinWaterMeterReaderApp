@@ -1,3 +1,5 @@
+@file:Suppress("KotlinConstantConditions")
+
 package com.example.watermeterreader.pages
 
 import androidx.compose.foundation.background

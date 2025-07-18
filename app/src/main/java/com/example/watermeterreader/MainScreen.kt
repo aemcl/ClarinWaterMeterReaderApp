@@ -101,7 +101,7 @@ fun MainScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        meterReadingViewModel.clearAllNotifications() // This now clears for current user
+                        meterReadingViewModel.clearAllNotifications()
                         showClearNotificationsConfirmationDialog.value = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -152,7 +152,6 @@ fun MainScreen(
         )
     )
 
-    // Initialize selectedIndex, restoring from savedStateHandle if available
     val selectedIndexState = rememberSaveable {
         mutableIntStateOf(
             navController.currentBackStackEntry?.savedStateHandle?.get<Int>("selectedIndex") ?: 0
@@ -213,7 +212,6 @@ fun MainScreen(
                             expanded = showDropdownMenu,
                             onDismissRequest = { showDropdownMenu = false }
                         ) {
-                            // Determine current sort order based on selectedIndex
                             val currentSortOrder = if (selectedIndex == 1) {
                                 historySortOrder
                             } else {
@@ -227,16 +225,11 @@ fun MainScreen(
                             DropdownMenuItem(
                                 text = { Text(sortButtonText) },
                                 onClick = {
-                                    if (selectedIndex == 1) { // History screen
+                                    if (selectedIndex == 1) {
                                         meterReadingViewModel.toggleHistorySortOrder()
-                                    } else if (selectedIndex == 2) { // Notifications screen
+                                    } else if (selectedIndex == 2) {
                                         meterReadingViewModel.toggleNotificationsSortOrder()
                                     }
-                                    // The text of the dropdown item will recompose automatically
-                                    // because historySortOrder/notificationsSortOrder state changes.
-                                    // No need to close menu here if you want to see the change,
-                                    // but usually, it's good UX to close it.
-                                    // showDropdownMenu = false // Optional: keep it open to see text change, or close
                                 }
                             )
                             if (selectedIndex ==  1){

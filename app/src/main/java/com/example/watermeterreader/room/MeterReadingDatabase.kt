@@ -17,10 +17,18 @@ import com.example.watermeterreader.notifications.SyncNotificationDao
 import com.example.watermeterreader.notifications.SyncNotificationEntity
 import com.example.watermeterreader.utils.MeterReading
 import com.google.firebase.Timestamp
+import androidx.room.Index
 import kotlinx.coroutines.flow.Flow
 import java.util.Date
 
-@Entity(tableName = "meter_readings")
+@Entity(
+    tableName = "meter_readings",
+    indices = [
+        Index(value = ["consumerAccountNumber"]),
+        Index(value = ["serviceAddress"]),
+        Index(value = ["readingDate"])
+    ]
+)
 data class MeterReadingEntity(
     @PrimaryKey val meterSerial: String,
     val consumerAccountNumber: String,
@@ -48,9 +56,8 @@ interface MeterReadingDao {
     @Query("SELECT * FROM meter_readings ORDER BY readingDate DESC")
     fun getAllReadings(): Flow<List<MeterReadingEntity>>
 
-    // NEW METHOD for fetching readings for a specific consumer
     @Query("SELECT * FROM meter_readings WHERE consumerAccountNumber = :accountNumber ORDER BY readingDate DESC")
-    fun getReadingsForConsumerAccount(accountNumber: String): Flow<List<MeterReadingEntity>> // Or Flow<MeterReadingEntity?> if you expect only one or zero
+    fun getReadingsForConsumerAccount(accountNumber: String): Flow<List<MeterReadingEntity>>
 
     @Query("SELECT * FROM meter_readings WHERE isSynced = 0 ORDER BY readingDate DESC")
     fun getUnsyncedReadings(): Flow<List<MeterReadingEntity>>
@@ -65,23 +72,25 @@ interface MeterReadingDao {
     suspend fun markReadingAsSynced(meterSerial: String, firestoreId: String)
 
     @Query("DELETE FROM meter_readings WHERE readByUserId = :userId AND serviceAddress = :areaOffice")
-    suspend fun deleteReadingsByUserIdAndArea(userId: String, areaOffice: String): Int // Returns number of rows deleted
+    suspend fun deleteReadingsByUserIdAndArea(userId: String, areaOffice: String): Int
 
     @Query("DELETE FROM meter_readings")
-    suspend fun deleteAllReadings() // Method to clear all local readings
+    suspend fun deleteAllReadings()
 }
 
 @Database(
     entities = [
         MeterReadingEntity::class,
-        SyncNotificationEntity::class
+        SyncNotificationEntity::class,
+        ConsumerEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class MeterReadingDatabase : RoomDatabase() {
     abstract fun meterReadingDao(): MeterReadingDao
     abstract fun syncNotificationDao(): SyncNotificationDao
+    abstract fun consumerDao(): ConsumerDao
 
     companion object {
         @Volatile

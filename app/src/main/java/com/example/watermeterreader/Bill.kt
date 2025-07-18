@@ -1,14 +1,37 @@
+@file:Suppress("KotlinConstantConditions")
+
 package com.example.watermeterreader
 
 import android.annotation.SuppressLint
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,12 +42,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
 import com.example.watermeterreader.utils.PrinterSelectionScreen
 import com.example.watermeterreader.utils.RequestBluetoothPermissions
 import com.example.watermeterreader.utils.printReceipt
-import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 
 @SuppressLint("DefaultLocale")
@@ -34,11 +58,13 @@ fun Bill(
     consumerViewModel: ConsumerViewModel = hiltViewModel(),
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
+    userViewModel: UserViewModel = hiltViewModel(),
     consumerAccountNumber: String
 ) {
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val meterReading by meterReadingViewModel.currentMeterReadingDetails.collectAsStateWithLifecycle()
     val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
+    val userData by userViewModel.userData.collectAsStateWithLifecycle()
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -49,20 +75,16 @@ fun Bill(
     var showPrinterSelection by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    RequestBluetoothPermissions()
-
     LaunchedEffect(consumerAccountNumber) {
         if (consumerAccountNumber.isBlank()) {
             errorMessage = "Invalid account number provided."
             isLoading = false
             return@LaunchedEffect
         }
-
         isLoading = true
         consumerViewModel.searchConsumerByAccountNumber(consumerAccountNumber) { success ->
             if (success) {
                 meterReadingViewModel.fetchLatestReadingDetailsForConsumer(consumerAccountNumber)
-                waterMeterDetailsViewModel.getWaterMeterDetailsByID()
             } else {
                 errorMessage = "Consumer not found for account number: $consumerAccountNumber"
             }
@@ -190,6 +212,7 @@ fun Bill(
                                     consumer = consumer!!,
                                     meterReading = meterReading!!,
                                     waterMeterDetails = waterMeterDetails,
+                                    userData = userData!!,
                                     onResult = { success, message ->
                                         printStatusMessage = message
                                         isPrintingSuccess = success
@@ -229,6 +252,7 @@ fun Bill(
     }
 }
 
+@SuppressLint("DefaultLocale")
 fun Double.formatAsCurrency(): String {
     return String.format("₱%.2f", this)
 }

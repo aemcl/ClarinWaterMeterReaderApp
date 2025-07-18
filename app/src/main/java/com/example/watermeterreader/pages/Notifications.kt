@@ -33,7 +33,6 @@ fun Notifications(
     navController: NavController,
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
 ) {
-
     val notifications by meterReadingViewModel.syncNotifications.collectAsState()
     Column(
         modifier = Modifier

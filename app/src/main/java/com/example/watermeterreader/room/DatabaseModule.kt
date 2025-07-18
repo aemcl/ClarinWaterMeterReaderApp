@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.example.watermeterreader.notifications.SyncNotificationDao
+import com.example.watermeterreader.repository.ConsumerRepository
+import com.example.watermeterreader.repository.MeterReadingRepository
+import com.google.firebase.firestore.FirebaseFirestore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,6 +32,11 @@ object DatabaseModule {
     fun provideMeterReadingDao(database: MeterReadingDatabase): MeterReadingDao {
         return database.meterReadingDao()
     }
+    @Provides
+    fun provideConsumerDao(database: MeterReadingDatabase): ConsumerDao {
+        return database.consumerDao()
+    }
+
     @Provides
     @Singleton
     fun provideWorkManager(@ApplicationContext appContext: Context): WorkManager {

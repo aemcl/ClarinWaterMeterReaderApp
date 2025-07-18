@@ -1,9 +1,8 @@
 package com.example.watermeterreader
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -12,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -46,18 +44,18 @@ fun AppNavigation(
         arePermissionsGranted = true
     }
 
-    if (authState == null || authState is AuthState.Loading){
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) { Text( text = "Loading...", fontSize = 20.sp) }
-    }
+    val isLoading = authState == null || authState is AuthState.Loading
 
-    val startDestination = when (authState) {
-        is AuthState.Authenticated -> Routes.mainscreen
-        else -> Routes.welcome
-    }
+    if (isLoading) {
+        // You can show a ProgressBar or a dedicated SplashScreen here
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else {
+        val startDestination = when (authState) {
+            is AuthState.Authenticated -> Routes.mainscreen
+            else -> Routes.welcome // Covers Unauthenticated, Error, or any other state
+        }
 
     NavHost(navController = navController, startDestination = startDestination) {
         composable(Routes.welcome) {
@@ -146,5 +144,6 @@ fun AppNavigation(
         composable(Routes.about) {
             About(navController)
         }
+    }
     }
 }

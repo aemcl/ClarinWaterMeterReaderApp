@@ -84,6 +84,8 @@ dependencies {
 
     // Import the BoM for the Firebase platform
     implementation (platform(libs.firebase.bom))
+    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation("com.google.firebase:firebase-auth-ktx")
     implementation (libs.google.firebase.auth)
     implementation (libs.google.firebase.firestore)
     implementation (libs.firebase.firestore.ktx)

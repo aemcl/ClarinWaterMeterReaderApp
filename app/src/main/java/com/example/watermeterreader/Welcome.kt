@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,22 +34,24 @@ import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 
 @Composable
-fun WelcomePage(navController: NavController, authViewModel: AuthViewModel){
+fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
     val authState by authViewModel.authState.observeAsState(AuthState.Unauthenticated)
+    val scrollState = rememberScrollState()
 
     LaunchedEffect(authState) {
-        if (authState is AuthState.Authenticated){
-            navController.navigate(Routes.mainscreen){
+        if (authState is AuthState.Authenticated) {
+            navController.navigate(Routes.mainscreen) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
             }
         }
     }
-    Column (
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 100.dp),
+            .verticalScroll(scrollState)
+            .padding(top = 100.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
-    ){
+    ) {
 
         Image(
             painter = painterResource(id = R.drawable.logo),
@@ -59,34 +63,38 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel){
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "CLARIN WATERWORKS SYSTEM",//APP NAME
+            text = "CLARIN WATERWORKS SYSTEM",
             fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = "Tagline",
             fontSize = 20.sp,
-            fontWeight = FontWeight.Light
+            fontWeight = FontWeight.Light,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
         Spacer(modifier = Modifier.height(250.dp))
 
         Button(
             onClick = {
-                navController.navigate(Routes.login){
+                navController.navigate(Routes.login) {
                     popUpTo(navController.graph.startDestinationId) { inclusive = true }
                 }
-                      },
+            },
             modifier = Modifier
-                .height(103.dp)
                 .fillMaxWidth()
+                .height(70.dp)
                 .padding(vertical = 4.dp, horizontal = 20.dp),
             shape = RoundedCornerShape(8.dp)
-            ) {
+        ) {
             Text(
                 text = "Continue",
-                fontSize = 32.sp
+                fontSize = 24.sp
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -94,6 +102,7 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel){
         HypertextLink(navController)
     }
 }
+
 
 @Composable
 fun HypertextLink(navController: NavController){

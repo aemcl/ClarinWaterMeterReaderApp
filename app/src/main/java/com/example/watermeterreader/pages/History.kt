@@ -52,7 +52,6 @@ fun History(
     val meterReadings by meterReadingViewModel.allMeterReadings.collectAsStateWithLifecycle()
     val userData by userViewModel.userData.collectAsStateWithLifecycle()
 
-    var sortByLatest by remember { mutableStateOf(true) }
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
 
@@ -108,22 +107,21 @@ fun History(
                     contentPadding = PaddingValues(16.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = 64.dp),
+                        .padding(bottom = 64.dp), // Consider if this padding is still needed or should be on PullToRefreshBox
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    val displayReadings = if (sortByLatest) {
-                        meterReadings.sortedByDescending { it.readingDate.seconds } // Sort by timestamp seconds
-                    } else {
-                        meterReadings.sortedBy { it.readingDate.seconds }
-                    }
-                    items(displayReadings, key = { it.readingID.ifEmpty { "${it.consumerAccountNumber}-${it.readingDate.seconds}"} } ) { readings ->
+                    // Directly use meterReadings, as it's already sorted by the ViewModel
+                    items(
+                        items = meterReadings, // Use the already sorted list
+                        key = { it.readingID.ifEmpty { "${it.consumerAccountNumber}-${it.readingDate.seconds}" } }
+                    ) { reading -> // Renamed 'readings' to 'reading' for clarity as it's a single item
                         ListCard(
-                            label = readings.consumerName,
-                            secondText = "Reading: ${readings.presentReading} (Date: ${dateFormat.format(readings.readingDate.toDate())})",
-                            thirdText = "Amount: ₱${String.format("%.2f", readings.amount)}",
+                            label = reading.consumerName,
+                            secondText = "Reading: ${reading.presentReading} (Date: ${dateFormat.format(reading.readingDate.toDate())})",
+                            thirdText = "Amount: ₱${String.format("%.2f", reading.amount)}",
                             image = R.drawable.user,
                             icon = null,
-                            uniqueReadingRoute = "${Routes.readingdetails}/${readings.consumerAccountNumber}",
+                            uniqueReadingRoute = "${Routes.readingdetails}/${reading.consumerAccountNumber}",
                             navController = navController
                         )
                     }
