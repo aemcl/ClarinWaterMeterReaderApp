@@ -1,4 +1,4 @@
-package com.example.watermeterreader
+package com.example.watermeterreader.composable
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -60,6 +60,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.watermeterreader.R
+import com.example.watermeterreader.Routes
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 
 @Composable

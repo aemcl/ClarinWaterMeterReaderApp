@@ -1,12 +1,12 @@
-package com.example.watermeterreader.room
+package com.example.watermeterreader.modules
 
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
-import com.example.watermeterreader.notifications.SyncNotificationDao
-import com.example.watermeterreader.repository.ConsumerRepository
-import com.example.watermeterreader.repository.MeterReadingRepository
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.example.watermeterreader.room.consumer.ConsumerDao
+import com.example.watermeterreader.room.meterreading.MeterReadingDao
+import com.example.watermeterreader.room.meterreading.MeterReadingDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

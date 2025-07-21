@@ -1,17 +1,15 @@
 @file:Suppress("DEPRECATION")
 
-package com.example.watermeterreader
+package com.example.watermeterreader.modules
 
 import android.content.Context
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
-import com.example.watermeterreader.room.ConsumerDao
-import com.example.watermeterreader.room.MeterReadingDao
-import com.google.firebase.Firebase
+import com.example.watermeterreader.room.consumer.ConsumerDao
+import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.firestore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.watermeterreader.composable.TopBar
 
 class Agreements {
     @Composable
@@ -25,7 +26,7 @@ class Agreements {
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopBar(
-                    icon =  Icons.AutoMirrored.Filled.ArrowBack,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
                     pageTitle = "Terms of Service",
                     actionIcon = null,
                     actionTitle = "",
@@ -63,7 +64,7 @@ class Agreements {
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopBar(
-                    icon =  Icons.AutoMirrored.Filled.ArrowBack,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
                     pageTitle = "Privacy Policy",
                     actionIcon = null,
                     actionTitle = "",

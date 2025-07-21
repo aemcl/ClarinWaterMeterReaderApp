@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-07-18T03:41:17.698345500Z">
+        <DropdownSelection timestamp="2025-07-21T06:50:01.670804900Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\PC-15\.android\avd\Small_Phone.avd" />
+              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\PC-15\.android\avd\Android_Portable_POS_Terminal.avd" />
             </handle>
           </Target>
         </DropdownSelection>

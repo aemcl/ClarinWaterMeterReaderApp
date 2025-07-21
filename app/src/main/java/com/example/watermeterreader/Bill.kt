@@ -43,8 +43,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
+import com.example.watermeterreader.composable.DetailItem
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.utils.PrinterSelectionScreen
-import com.example.watermeterreader.utils.RequestBluetoothPermissions
 import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
@@ -176,10 +177,19 @@ fun Bill(
                     )
                     DetailItem("Meter Loan", consumer?.meterloan?.formatAsCurrency() ?: "N/A")
                     DetailItem("Other Charges", consumer?.otherCharges?.formatAsCurrency() ?: "N/A")
-                    DetailItem("Previous Reading", meterReading?.previousReading?.toString() ?: "N/A")
+                    DetailItem(
+                        "Previous Reading",
+                        meterReading?.previousReading?.toString() ?: "N/A"
+                    )
                     DetailItem("Present Reading", meterReading?.presentReading?.toString() ?: "N/A")
-                    DetailItem("Cubic Meter Used", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
-                    DetailItem("Rate Applied (₱/m³)", meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A")
+                    DetailItem(
+                        "Cubic Meter Used",
+                        meterReading?.cubicMeterUsed?.toString() ?: "N/A"
+                    )
+                    DetailItem(
+                        "Rate Applied (₱/m³)",
+                        meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A"
+                    )
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(

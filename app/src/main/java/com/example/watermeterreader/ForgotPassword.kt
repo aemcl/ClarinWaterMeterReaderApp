@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.PasswordResetState
 
@@ -241,7 +242,7 @@ fun PasswordScreens(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopBar(
-                icon =  Icons.AutoMirrored.Filled.ArrowBack,
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
                 pageTitle = "",
                 actionIcon = null,
                 actionTitle = "",

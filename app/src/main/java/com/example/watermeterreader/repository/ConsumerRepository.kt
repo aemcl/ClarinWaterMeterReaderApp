@@ -1,16 +1,16 @@
 package com.example.watermeterreader.repository
 
 import android.content.Context
-import android.icu.text.ListFormatter
 import android.util.Log
-import androidx.room.Query
 import com.example.watermeterreader.model.Consumer
-import com.example.watermeterreader.room.ConsumerDao
-import com.example.watermeterreader.room.toConsumer
-import com.example.watermeterreader.room.toEntity
+import com.example.watermeterreader.room.consumer.ConsumerDao
+import com.example.watermeterreader.room.consumer.toConsumer
+import com.example.watermeterreader.room.consumer.toEntity
 import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -91,16 +91,9 @@ class ConsumerRepository @Inject constructor(
 
     suspend fun getConsumerByAccountNumber(accountNumber: String): Result<Consumer> {
         return try {
-            // Try local database first
-            val localConsumer = consumerDao.getConsumerByAccountNumber(accountNumber)
-            if (localConsumer != null) {
-                Log.d("ConsumerRepository", "Found consumer locally for account number: $accountNumber")
-                return Result.success(localConsumer.toConsumer())
-            }
-
-            // Only attempt Firestore if online
+            // Try Firestore first if online
             if (NetworkUtils.isNetworkAvailable(context)) {
-                Log.d("ConsumerRepository", "Attempting to fetch consumer with account number: $accountNumber from Firestore")
+                Log.d("ConsumerRepository", "Fetching consumer $accountNumber from Firestore")
                 val snapshot = consumersCollection
                     .whereEqualTo("consumerAccountNumber", accountNumber)
                     .limit(1)
@@ -108,9 +101,19 @@ class ConsumerRepository @Inject constructor(
                     .await()
                 val consumer = snapshot.documents.firstOrNull()?.toObject(Consumer::class.java)
                 if (consumer != null) {
-                    consumerDao.insert(consumer.toEntity()) // Cache locally
+                    withContext(NonCancellable) {
+                        consumerDao.insert(consumer.toEntity())
+                    }
+                    Log.d("ConsumerRepository", "Found consumer in Firestore: ${consumer.consumerName}")
                     return Result.success(consumer)
                 }
+            }
+
+            // Fallback to local database
+            val localConsumer = consumerDao.getConsumerByAccountNumber(accountNumber)
+            if (localConsumer != null) {
+                Log.d("ConsumerRepository", "Found consumer locally for account number: $accountNumber")
+                return Result.success(localConsumer.toConsumer())
             }
 
             Result.failure(Exception("Consumer not found for account number: $accountNumber"))
@@ -169,6 +172,34 @@ class ConsumerRepository @Inject constructor(
         } catch (e: Exception) {
             Log.e("ConsumerRepository", "Error fetching suggestions", e)
             Result.success(emptyList()) // Return empty list instead of failing
+        }
+    }
+    // ConsumerRepository.kt
+    suspend fun fetchAllConsumers(userAreaOffice: String? = null): Result<List<Consumer>> {
+        return try {
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                val query = if (userAreaOffice.isNullOrBlank()) {
+                    consumersCollection.get()
+                } else {
+                    consumersCollection.whereEqualTo("serviceAddress", userAreaOffice).get()
+                }
+                val snapshot = query.await()
+                val consumers = snapshot.toObjects(Consumer::class.java)
+                consumers.forEach { consumerDao.insert(it.toEntity()) }
+                Log.d("ConsumerRepository", "Fetched ${consumers.size} consumers from Firestore")
+                Result.success(consumers)
+            } else {
+                val localConsumers = if (userAreaOffice.isNullOrBlank()) {
+                    consumerDao.getAllConsumers()
+                } else {
+                    consumerDao.getConsumersByArea(userAreaOffice)
+                }.map { it.toConsumer() }
+                Log.d("ConsumerRepository", "Fetched ${localConsumers.size} consumers from local DB")
+                Result.success(localConsumers)
+            }
+        } catch (e: Exception) {
+            Log.e("ConsumerRepository", "Error fetching consumers", e)
+            Result.failure(e)
         }
     }
 }

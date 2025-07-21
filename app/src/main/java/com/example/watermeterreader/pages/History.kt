@@ -11,8 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -21,9 +19,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,10 +27,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.example.watermeterreader.ListCard
+import com.example.watermeterreader.composable.ListCard
 import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
-import com.example.watermeterreader.TopBar
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
 import java.text.SimpleDateFormat
@@ -55,13 +50,11 @@ fun History(
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
 
-
     val onRefresh = {
         meterReadingViewModel.refreshMeterReadings()
     }
 
-    // Optional: If user logs out and logs in as different user, or if areaOffice could change mid-session
-    LaunchedEffect(userData?.userID) { // Re-fetch if user changes
+    LaunchedEffect(userData?.userID) {
         Log.d("HistoryScreen", "User changed or userData updated. Refreshing history.")
         meterReadingViewModel.refreshMeterReadings()
     }
@@ -107,21 +100,20 @@ fun History(
                     contentPadding = PaddingValues(16.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = 64.dp), // Consider if this padding is still needed or should be on PullToRefreshBox
+                        .padding(bottom = 64.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Directly use meterReadings, as it's already sorted by the ViewModel
                     items(
-                        items = meterReadings, // Use the already sorted list
+                        items = meterReadings,
                         key = { it.readingID.ifEmpty { "${it.consumerAccountNumber}-${it.readingDate.seconds}" } }
-                    ) { reading -> // Renamed 'readings' to 'reading' for clarity as it's a single item
+                    ) { reading ->
                         ListCard(
                             label = reading.consumerName,
                             secondText = "Reading: ${reading.presentReading} (Date: ${dateFormat.format(reading.readingDate.toDate())})",
                             thirdText = "Amount: ₱${String.format("%.2f", reading.amount)}",
                             image = R.drawable.user,
                             icon = null,
-                            uniqueReadingRoute = "${Routes.readingdetails}/${reading.consumerAccountNumber}",
+                            uniqueReadingRoute = "${Routes.readingdetails}/${reading.readingID}",
                             navController = navController
                         )
                     }

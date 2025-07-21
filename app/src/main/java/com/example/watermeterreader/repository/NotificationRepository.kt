@@ -2,10 +2,10 @@ package com.example.watermeterreader.repository
 
 import android.util.Log
 import com.example.watermeterreader.model.SyncNotification
-import com.example.watermeterreader.notifications.SyncNotificationDao
-import com.example.watermeterreader.notifications.toDataClass
-import com.example.watermeterreader.notifications.toEntity
-import com.example.watermeterreader.room.MeterReadingDao
+import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.example.watermeterreader.room.notifications.toDataClass
+import com.example.watermeterreader.room.notifications.toEntity
+import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf

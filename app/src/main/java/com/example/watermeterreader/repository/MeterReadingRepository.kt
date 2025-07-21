@@ -4,10 +4,10 @@ import android.content.Context
 import android.util.Log
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
-import com.example.watermeterreader.room.MeterReadingDao
-import com.example.watermeterreader.room.MeterReadingEntity
-import com.example.watermeterreader.room.toEntity
-import com.example.watermeterreader.room.toMeterReadingData
+import com.example.watermeterreader.room.meterreading.MeterReadingDao
+import com.example.watermeterreader.room.consumer.toEntity
+import com.example.watermeterreader.room.meterreading.toEntity
+import com.example.watermeterreader.room.meterreading.toMeterReadingData
 import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.first
@@ -211,6 +211,41 @@ class MeterReadingRepository @Inject constructor(
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e("MeterReadingRepository", "Error deleting all readings", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getReadingById(readingID: String): Result<MeterReadingData> {
+        return try {
+            // Try local database first
+            val localReading = localDao.getReadingById(readingID).firstOrNull()?.toMeterReadingData()
+            if (localReading != null) {
+                Log.d("MeterReadingRepository", "Fetched reading $readingID from local DB")
+                return Result.success(localReading)
+            }
+
+            // Only attempt Firestore if online
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                Log.d("MeterReadingRepository", "No local reading for $readingID, fetching from Firestore")
+                val documentSnapshot = readingsCollection.document(readingID).get().await()
+                val reading = documentSnapshot.toObject(MeterReadingData::class.java)
+                if (reading != null) {
+                    val consumer = consumersCollection.document(reading.consumerAccountNumber).get().await()
+                        .toObject(Consumer::class.java)
+                    if (consumer != null) {
+                        val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+                            .format(reading.readingDate.toDate())
+                        localDao.insert(reading.toEntity(consumer, billingPeriod).copy(isSynced = true))
+                    }
+                    Log.d("MeterReadingRepository", "Fetched reading $readingID from Firestore")
+                    return Result.success(reading)
+                }
+            }
+
+            Log.w("MeterReadingRepository", "No reading found for $readingID")
+            Result.failure(Exception("Reading not found"))
+        } catch (e: Exception) {
+            Log.e("MeterReadingRepository", "Error fetching reading $readingID", e)
             Result.failure(e)
         }
     }

@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.example.watermeterreader.composable.InputField
+import com.example.watermeterreader.composable.SettingsProfileLayout
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
@@ -37,11 +39,11 @@ fun Profile(
         navController = navController,
         profileImageRes = R.drawable.user
     ) {
-    Spacer(modifier = Modifier.height(80.dp))
+        Spacer(modifier = Modifier.height(80.dp))
 
-        if (isLoading|| authState is AuthState.Loading) {
+        if (isLoading || authState is AuthState.Loading) {
             CircularProgressIndicator()
-        }else{
+        } else {
             // Check if the authState is Authenticated and then access its email property
             val currentAuthState = authState
             if (currentAuthState is AuthState.Authenticated) {
@@ -58,7 +60,7 @@ fun Profile(
                 // Optionally display an error message from authState.message
                 Text("Error: ${currentAuthState.message}", color = MaterialTheme.colorScheme.error)
             }
-            userData?.name?.let{
+            userData?.name?.let {
                 InputField(
                     label = "Full Name",
                     status = true,
@@ -67,7 +69,7 @@ fun Profile(
                     onValueChange = { it }
                 )
             }
-            userData?.userID?.let{
+            userData?.userID?.let {
                 InputField(
                     label = "Account Number",
                     status = true,
@@ -76,7 +78,7 @@ fun Profile(
                     onValueChange = { it }
                 )
             }
-            userData?.areaOffice?.let{
+            userData?.areaOffice?.let {
                 InputField(
                     label = "Area Office",
                     status = true,
@@ -85,7 +87,7 @@ fun Profile(
                     onValueChange = { it }
                 )
             }
-            userData?.mobileNumber?.let{
+            userData?.mobileNumber?.let {
                 InputField(
                     label = "Mobile Number",
                     status = true,

@@ -1,4 +1,4 @@
-package com.example.watermeterreader.room
+package com.example.watermeterreader.room.consumer
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -7,7 +7,7 @@ import androidx.room.Query
 
 @Dao
 interface ConsumerDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.Companion.REPLACE)
     suspend fun insert(consumer: ConsumerEntity)
 
     @Query("SELECT * FROM consumers WHERE consumerAccountNumber = :accountNumber")
@@ -18,4 +18,10 @@ interface ConsumerDao {
 
     @Query("SELECT * FROM consumers WHERE meterSerialNumber LIKE :query || '%' AND serviceAddress = :areaOffice LIMIT 5")
     suspend fun searchConsumersBySerial(query: String, areaOffice: String): List<ConsumerEntity>
+
+    @Query("SELECT * FROM consumers")
+    suspend fun getAllConsumers(): List<ConsumerEntity>
+
+    @Query("SELECT * FROM consumers WHERE serviceAddress = :areaOffice")
+    suspend fun getConsumersByArea(areaOffice: String): List<ConsumerEntity>
 }

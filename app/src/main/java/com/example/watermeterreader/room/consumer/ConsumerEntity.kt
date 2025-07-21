@@ -1,4 +1,4 @@
-package com.example.watermeterreader.room
+package com.example.watermeterreader.room.consumer
 
 import androidx.room.Entity
 import androidx.room.Index

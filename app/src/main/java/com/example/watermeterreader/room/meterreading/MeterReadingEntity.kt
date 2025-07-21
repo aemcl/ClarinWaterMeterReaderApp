@@ -1,24 +1,12 @@
-package com.example.watermeterreader.room
+package com.example.watermeterreader.room.meterreading
 
-import android.content.Context
-import androidx.room.Dao
-import androidx.room.Database
 import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.Index
 import androidx.room.PrimaryKey
-import androidx.room.Query
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.Update
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
-import com.example.watermeterreader.notifications.SyncNotificationDao
-import com.example.watermeterreader.notifications.SyncNotificationEntity
 import com.example.watermeterreader.utils.MeterReading
 import com.google.firebase.Timestamp
-import androidx.room.Index
-import kotlinx.coroutines.flow.Flow
 import java.util.Date
 
 @Entity(
@@ -47,70 +35,6 @@ data class MeterReadingEntity(
     val readingDate: Long = System.currentTimeMillis(),
     val ratePerCubicMeter: Double
 )
-
-@Dao
-interface MeterReadingDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(reading: MeterReadingEntity)
-
-    @Query("SELECT * FROM meter_readings ORDER BY readingDate DESC")
-    fun getAllReadings(): Flow<List<MeterReadingEntity>>
-
-    @Query("SELECT * FROM meter_readings WHERE consumerAccountNumber = :accountNumber ORDER BY readingDate DESC")
-    fun getReadingsForConsumerAccount(accountNumber: String): Flow<List<MeterReadingEntity>>
-
-    @Query("SELECT * FROM meter_readings WHERE isSynced = 0 ORDER BY readingDate DESC")
-    fun getUnsyncedReadings(): Flow<List<MeterReadingEntity>>
-
-    @Query("SELECT * FROM meter_readings WHERE serviceAddress = :area ORDER BY readingDate DESC")
-    fun getAllReadingsByArea(area: String): Flow<List<MeterReadingEntity>>
-
-    @Update
-    suspend fun update(reading: MeterReadingEntity)
-
-    @Query("UPDATE meter_readings SET isSynced = 1, readingID = :firestoreId WHERE meterSerial = :meterSerial")
-    suspend fun markReadingAsSynced(meterSerial: String, firestoreId: String)
-
-    @Query("DELETE FROM meter_readings WHERE readByUserId = :userId AND serviceAddress = :areaOffice")
-    suspend fun deleteReadingsByUserIdAndArea(userId: String, areaOffice: String): Int
-
-    @Query("DELETE FROM meter_readings")
-    suspend fun deleteAllReadings()
-}
-
-@Database(
-    entities = [
-        MeterReadingEntity::class,
-        SyncNotificationEntity::class,
-        ConsumerEntity::class
-    ],
-    version = 9,
-    exportSchema = true
-)
-abstract class MeterReadingDatabase : RoomDatabase() {
-    abstract fun meterReadingDao(): MeterReadingDao
-    abstract fun syncNotificationDao(): SyncNotificationDao
-    abstract fun consumerDao(): ConsumerDao
-
-    companion object {
-        @Volatile
-        private var INSTANCE: MeterReadingDatabase? = null
-
-        fun getDatabase(context: Context): MeterReadingDatabase {
-            return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    MeterReadingDatabase::class.java,
-                    "water_meter_reader_database"
-                )
-                .fallbackToDestructiveMigration()
-                .build()
-                INSTANCE = instance
-                instance
-            }
-        }
-    }
-}
 
 // Conversion functions
 fun MeterReadingEntity.toMeterReading(): MeterReading {

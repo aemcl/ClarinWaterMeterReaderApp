@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
@@ -118,6 +119,22 @@ class MeterReadingViewModel @Inject constructor(
 
     init {
         fetchReadingsBasedOnUserArea()
+        observeSyncStatus()
+    }
+
+    private fun observeSyncStatus() {
+        viewModelScope.launch {
+            workManager.getWorkInfosForUniqueWorkFlow("sync_work")
+                .collect { workInfos ->
+                    val isSynced = workInfos.any { it.state == WorkInfo.State.SUCCEEDED }
+                    if (isSynced) {
+                        _isSyncing.value = false
+                        _syncMessage.value = "Sync completed successfully."
+                        addNotification("Sync Successful", "Readings synced with server.", true)
+                        refreshMeterReadings()
+                    }
+                }
+        }
     }
 
     // --- Sorting Methods ---
@@ -215,6 +232,17 @@ class MeterReadingViewModel @Inject constructor(
             }.onFailure { e ->
                 _currentMeterReadingDetails.value = null
                 _saveStatus.value = SaveReadingStatus.Error("Failed to fetch readings: ${e.message}")
+            }
+        }
+    }
+
+    fun fetchReadingById(readingID: String) {
+        viewModelScope.launch {
+            meterReadingRepository.getReadingById(readingID).onSuccess { reading ->
+                _currentMeterReadingDetails.value = reading
+            }.onFailure { e ->
+                _currentMeterReadingDetails.value = null
+                _saveStatus.value = SaveReadingStatus.Error("Failed to fetch reading: ${e.message}")
             }
         }
     }

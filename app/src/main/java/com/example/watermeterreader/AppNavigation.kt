@@ -126,16 +126,16 @@ fun AppNavigation(
             PenaltyMeter(navController)
         }
         composable(
-            route = "${Routes.readingdetails}/{consumerAccountNumber}",
-            arguments = listOf(navArgument("consumerAccountNumber") { type = NavType.StringType })
+            route = "${Routes.readingdetails}/{readingID}",
+            arguments = listOf(navArgument("readingID") { type = NavType.StringType })
         ) { backStackEntry ->
-            val consumerAccountNumber = backStackEntry.arguments?.getString("consumerAccountNumber") ?: ""
+            val readingID = backStackEntry.arguments?.getString("readingID") ?: ""
             MeterReadingDetails(
                 navController = navController,
                 consumerViewModel = hiltViewModel(),
                 meterReadingViewModel = hiltViewModel(),
                 waterMeterDetailsViewModel = hiltViewModel(),
-                consumerAccountNumber = consumerAccountNumber
+                readingID = readingID
             )
         }
         composable(Routes.helpcenter) {

@@ -1,4 +1,4 @@
-package com.example.watermeterreader
+package com.example.watermeterreader.composable
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size

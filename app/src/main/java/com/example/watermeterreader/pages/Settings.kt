@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,11 +44,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.example.watermeterreader.OptionItem
+import com.example.watermeterreader.composable.OptionItem
 import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
-import com.example.watermeterreader.SettingsProfileLayout
-import com.example.watermeterreader.TopBar
+import com.example.watermeterreader.composable.SettingsProfileLayout
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel

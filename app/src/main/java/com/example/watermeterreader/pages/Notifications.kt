@@ -25,7 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.example.watermeterreader.ListCard
+import com.example.watermeterreader.composable.ListCard
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 
 @Composable

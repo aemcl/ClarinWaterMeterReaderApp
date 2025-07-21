@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.example.watermeterreader.BillingPeriod
-import com.example.watermeterreader.InnerCard
-import com.example.watermeterreader.LoadingScreen
+import com.example.watermeterreader.composable.BillingPeriod
+import com.example.watermeterreader.composable.InnerCard
+import com.example.watermeterreader.composable.LoadingScreen
 import com.example.watermeterreader.Routes
 import com.example.watermeterreader.viewmodel.ConsumerListViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel

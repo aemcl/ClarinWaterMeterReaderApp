@@ -3,10 +3,10 @@ package com.example.watermeterreader
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import androidx.work.WorkManager
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
-import com.example.watermeterreader.room.toEntity
+import com.example.watermeterreader.room.consumer.toEntity
+import com.example.watermeterreader.room.meterreading.toEntity
 import com.example.watermeterreader.utils.NetworkUtils
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.inject.Inject
+
 
 @HiltAndroidApp
 class WaterMeterReaderApp : Application(), Configuration.Provider {

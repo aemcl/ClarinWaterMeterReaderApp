@@ -42,8 +42,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
+import com.example.watermeterreader.composable.DetailItem
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.utils.PrinterSelectionScreen
-import com.example.watermeterreader.utils.RequestBluetoothPermissions
 import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
@@ -60,7 +61,7 @@ fun MeterReadingDetails(
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
     userViewModel: UserViewModel = hiltViewModel(),
-    consumerAccountNumber: String
+    readingID: String
 ) {
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val meterReading by meterReadingViewModel.currentMeterReadingDetails.collectAsStateWithLifecycle()
@@ -79,20 +80,25 @@ fun MeterReadingDetails(
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
     // Fetch data
-    LaunchedEffect(consumerAccountNumber) {
-        if (consumerAccountNumber.isBlank()) {
-            errorMessage = "Invalid account number provided."
+    LaunchedEffect(readingID) {
+        if (readingID.isBlank()) {
+            errorMessage = "Invalid reading ID provided."
             isLoading = false
             return@LaunchedEffect
         }
         isLoading = true
-        consumerViewModel.searchConsumerByAccountNumber(consumerAccountNumber) { success ->
-            if (success) {
-                meterReadingViewModel.fetchLatestReadingDetailsForConsumer(consumerAccountNumber)
-                waterMeterDetailsViewModel.getWaterMeterDetailsByID()
-            } else {
-                errorMessage = "Consumer not found for account number: $consumerAccountNumber"
+        meterReadingViewModel.fetchReadingById(readingID)
+        meterReading?.consumerAccountNumber?.let { accountNumber ->
+            consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
+                if (success) {
+                    waterMeterDetailsViewModel.getWaterMeterDetailsByID()
+                } else {
+                    errorMessage = "Consumer not found for reading ID: $readingID"
+                }
+                isLoading = false
             }
+        } ?: run {
+            errorMessage = "Reading data not available."
             isLoading = false
         }
     }
@@ -163,12 +169,29 @@ fun MeterReadingDetails(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")
-                    DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}")
-                    DetailItem("Previous Reading:", meterReading?.previousReading?.toString() ?: "N/A")
-                    DetailItem("Present Reading:", meterReading?.presentReading?.toString() ?: "N/A")
-                    DetailItem("Cubic Meter Used:", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
-                    DetailItem("Rate Applied (₱/m³):", "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}")
-                    DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
+                    DetailItem(
+                        "Other Charges:",
+                        "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}"
+                    )
+                    DetailItem(
+                        "Previous Reading:",
+                        meterReading?.previousReading?.toString() ?: "N/A"
+                    )
+                    DetailItem(
+                        "Present Reading:",
+                        meterReading?.presentReading?.toString() ?: "N/A"
+                    )
+                    DetailItem(
+                        "Cubic Meter Used:",
+                        meterReading?.cubicMeterUsed?.toString() ?: "N/A"
+                    )
+                    DetailItem(
+                        "Rate Applied (₱/m³):",
+                        "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}"
+                    )
+                    DetailItem(
+                        "Reading Date:",
+                        meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
 
                     Spacer(modifier = Modifier.height(16.dp))
 

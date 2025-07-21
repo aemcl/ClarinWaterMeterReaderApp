@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.example.watermeterreader.composable.FAB
+import com.example.watermeterreader.composable.FabConfig
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
 import com.example.watermeterreader.pages.Notifications
@@ -232,7 +235,7 @@ fun MainScreen(
                                     }
                                 }
                             )
-                            if (selectedIndex ==  1){
+                            if (selectedIndex == 1) {
                                 DropdownMenuItem(
                                     text = { Text("Clear All") },
                                     onClick = {
@@ -240,7 +243,7 @@ fun MainScreen(
                                         showDropdownMenu = false
                                     }
                                 )
-                            }else if (selectedIndex ==2){
+                            } else if (selectedIndex == 2) {
                                 DropdownMenuItem(
                                     text = { Text("Clear All") },
                                     onClick = {

@@ -30,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -62,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.example.watermeterreader.composable.DetailItem
+import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.SaveReadingStatus
@@ -153,7 +153,7 @@ fun MeterReading(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopBar(
-                icon =  Icons.AutoMirrored.Filled.ArrowBack,
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
                 pageTitle = "Meter Reading",
                 actionIcon = null,
                 actionTitle = "",
@@ -352,12 +352,12 @@ fun MeterReading(
                     ) {
                         if (consumer != null) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}")
-                        DetailItem("Account Number:", "${consumer?.consumerAccountNumber}")
-                        DetailItem("Consumer Name:", "${consumer?.consumerName}")
-                        DetailItem("Service Address:", "${consumer?.serviceAddress}")
-                        DetailItem("Consumer Type:", "${consumer?.consumerType}")
-                        DetailItem("Previous Reading:", "${consumer?.lastRecordedReading}")
+                            DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}")
+                            DetailItem("Account Number:", "${consumer?.consumerAccountNumber}")
+                            DetailItem("Consumer Name:", "${consumer?.consumerName}")
+                            DetailItem("Service Address:", "${consumer?.serviceAddress}")
+                            DetailItem("Consumer Type:", "${consumer?.consumerType}")
+                            DetailItem("Previous Reading:", "${consumer?.lastRecordedReading}")
                         }
                     }
                 }
