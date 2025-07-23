@@ -47,7 +47,18 @@ class UserRepository @Inject constructor(
                 if (!querySnapshot.isEmpty) {
                     val documentSnapshot = querySnapshot.documents[0]
                     val userData = documentSnapshot.toObject<UserData>()
+                    // Ensure userID matches Firebase Auth UID
+                    val authUid = auth.currentUser?.uid
+                    if (userData != null && userData.userID != authUid && authUid != null) {
+                        db.collection(FirestoreUserCollection.USERS)
+                            .document(documentSnapshot.id)
+                            .update("userID", authUid)
+                            .await()
+                        Log.d("UserRepository", "Updated userID to $authUid for email: $email")
+                        userData.userID = authUid
+                    }
                     Log.d("UserRepository", "Fetched user data: $userData")
+                    _userData.value = userData
                     Result.success(userData)
                 } else {
                     Log.d("UserRepository", "No user data found for email: $email")
@@ -161,5 +172,22 @@ class UserRepository @Inject constructor(
         _userData.value = null
         _isLoading.value = false
         _errorState.value = null
+    }
+
+    suspend fun updateUserIdInFirestore() {
+        val email = "claroangelaevian@gmail.com"
+        val authUid = auth.currentUser?.uid ?: return
+        val querySnapshot = db.collection(FirestoreUserCollection.USERS)
+            .whereEqualTo("email", email)
+            .get()
+            .await()
+        if (!querySnapshot.isEmpty) {
+            val document = querySnapshot.documents[0]
+            db.collection(FirestoreUserCollection.USERS)
+                .document(document.id)
+                .update("userID", authUid)
+                .await()
+            Log.d("UserRepository", "Updated userID to $authUid for email: $email")
+        }
     }
 }

@@ -1,6 +1,8 @@
 package com.example.watermeterreader
 
 import android.annotation.SuppressLint
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -110,7 +113,7 @@ fun UnreadMeter(
                             thirdText = consumer.consumerAccountNumber,
                             image = R.drawable.logo,
                             icon = null,
-                            uniqueReadingRoute = "${Routes.readingdetails}/${consumer.consumerAccountNumber}",
+                            uniqueReadingRoute = "${Routes.meterreading}",
                             navController = navController
                         )
                     }
@@ -128,6 +131,7 @@ fun ReadMeter(
     val consumers by consumerListViewModel.readConsumers.collectAsStateWithLifecycle()
     val isLoading by consumerListViewModel.isLoading.collectAsStateWithLifecycle()
     val error by consumerListViewModel.error.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -201,7 +205,18 @@ fun ReadMeter(
                             thirdText = consumer.consumerAccountNumber,
                             image = R.drawable.logo,
                             icon = null,
-                            uniqueReadingRoute = "${Routes.readingdetails}/${consumer.consumerAccountNumber}",
+                            uniqueReadingRoute = consumer.readingID?.let { readingID ->
+                                Log.d("ReadMeter", "Navigating to MeterReadingDetails with readingID: $readingID")
+                                "${Routes.readingdetails}/$readingID"
+                            } ?: run {
+                                Log.e("ReadMeter", "No readingID for consumer: ${consumer.consumerName} (${consumer.consumerAccountNumber})")
+                                Toast.makeText(
+                                    context,
+                                    "No meter reading available for ${consumer.consumerName}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                "${Routes.meterreading}"
+                            },
                             navController = navController
                         )
                     }
@@ -293,7 +308,8 @@ fun PenaltyMeter(
                             thirdText = "Penalty: ₱${String.format("%.2f", consumer.otherCharges)}",
                             image = R.drawable.logo,
                             icon = null,
-                            uniqueReadingRoute = "${Routes.readingdetails}/${consumer.consumerAccountNumber}",
+                            uniqueReadingRoute = consumer.readingID?.let { "${Routes.readingdetails}/$it" }
+                                ?: "${Routes.meterreading}",
                             navController = navController
                         )
                     }

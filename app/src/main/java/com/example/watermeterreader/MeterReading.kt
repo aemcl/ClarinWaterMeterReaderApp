@@ -1,5 +1,6 @@
 package com.example.watermeterreader
 
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -51,9 +52,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +74,49 @@ import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 import kotlinx.coroutines.launch
 
+class FourDigitDashTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val input = text.text
+        val maxLength = 4
+
+        val formattedText = buildString {
+            for (i in 0 until maxLength) {
+                if (i < input.length) {
+                    append(input[i])
+                } else {
+                    append('-') // Placeholder for empty digits
+                }
+                if (i < maxLength - 1) {
+                    append(' ') // Add space between digits/placeholders
+                }
+            }
+        }
+
+        return TransformedText(
+            text = AnnotatedString(formattedText),
+            offsetMapping = object : OffsetMapping {
+                override fun originalToTransformed(offset: Int): Int {
+                    // Each original character takes up 2 spots in transformed (char + space),
+                    // except the last one if it's the maxLength-th char.
+                    if (offset >= maxLength) {
+                        // If original offset is at or beyond maxLength (e.g. 4 for "1234"),
+                        // transformed should be at the end of "X X X X" which is index 7.
+                        return maxLength * 2 - 1
+                    }
+                    return offset * 2
+                }
+
+                override fun transformedToOriginal(offset: Int): Int {
+                    // If transformed offset is odd, it's a space, map to previous char's end.
+                    // If transformed offset is even, it's a char, map to that char's end.
+                    val originalOffset = (offset + 1) / 2
+                    // Ensure the original offset does not exceed the input length
+                    return originalOffset.coerceAtMost(input.length)
+                }
+            }
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +127,6 @@ fun MeterReading(
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
     userViewModel: UserViewModel = hiltViewModel()
 ) {
-    val digits = 4
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val waterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
     val loggedInUser by userViewModel.userData.collectAsStateWithLifecycle()
@@ -94,11 +141,7 @@ fun MeterReading(
     var showSuggestions by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val digitFocusRequesters = List(digits) { remember { FocusRequester() } }
-    val digitStates = List(digits) { remember { mutableStateOf("") } }
-    val presentReading by remember {
-        derivedStateOf { digitStates.joinToString("") { it.value } }
-    }
+    var presentReading by remember { mutableStateOf("") }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -106,25 +149,27 @@ fun MeterReading(
         when (val status = saveStatus) {
             is SaveReadingStatus.Success -> {
                 Toast.makeText(context, "Reading Saved!", Toast.LENGTH_SHORT).show()
-                consumer?.consumerAccountNumber?.let { accountNumber ->
-                    navController.navigate("${Routes.readingdetails}/$accountNumber") {
+                status.reading.readingID.takeIf { it.isNotBlank() }?.let { readingID ->
+                    Log.d("MeterReading", "Navigating to MeterReadingDetails with readingID: $readingID")
+                    navController.navigate("${Routes.readingdetails}/$readingID") {
                         popUpTo(Routes.meterreading) { inclusive = true }
                     }
                 } ?: run {
-                    errorMessage = "Consumer data not available after saving."
+                    errorMessage = "Reading ID not available after saving."
+                    Log.e("MeterReading", "No readingID in SaveReadingStatus.Success")
                     showErrorDialog = true
                 }
                 meterReadingViewModel.resetSaveStatus()
             }
             is SaveReadingStatus.Error -> {
                 errorMessage = status.message
+                Log.e("MeterReading", "Save error: ${status.message}")
                 showErrorDialog = true
                 meterReadingViewModel.resetSaveStatus()
             }
             else -> Unit
         }
     }
-
     val isReadingLogicallyCorrect by remember(consumer, presentReading){
         derivedStateOf {
             val currentReading = presentReading.toIntOrNull()
@@ -137,7 +182,7 @@ fun MeterReading(
         derivedStateOf {
             isChecked &&
                     isReadingLogicallyCorrect &&
-                    presentReading.length == digits &&
+                    presentReading.length == 4 &&
                     presentReading.all { it.isDigit() } &&
                     consumer != null
         }
@@ -200,69 +245,55 @@ fun MeterReading(
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(vertical = 20.dp)
+                        modifier = Modifier.padding(vertical = 16.dp)
                     )
-                    Row(
+                    TextField(
+                        value = presentReading,
+                        onValueChange = { newValue ->
+                            val filteredValue = newValue.filter { it.isDigit() }.take(4)
+                            presentReading = filteredValue
+                            if (filteredValue.length == 4) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }
+                        },
                         modifier = Modifier
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        digitStates.forEachIndexed { index, state ->
-                            TextField(
-                                value = state.value,
-                                onValueChange = { newValue ->
-                                    val newDigit = newValue.filter { it.isDigit() }.take(1)
-                                    state.value = newDigit
-
-                                    if (newDigit.isNotEmpty() && index < digits - 1) {
-                                        digitFocusRequesters[index + 1].requestFocus()
-                                    } else if (newDigit.isEmpty() && index > 0) {
-                                        digitFocusRequesters[index - 1].requestFocus()
-                                    } else {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    }
-                                },
-                                modifier = Modifier
-                                    .size(width = 60.dp, height = 75.dp)
-                                    .border(
-                                        1.dp,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    .focusRequester(digitFocusRequesters[index]),
-                                textStyle = MaterialTheme.typography.headlineMedium.copy(
-                                    textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.NumberPassword,
-                                    imeAction = if (index == digits - 1) ImeAction.Done else ImeAction.Next
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onNext = { if (index < digits - 1) digitFocusRequesters[index + 1].requestFocus() },
-                                    onDone = { focusManager.clearFocus(); keyboardController?.hide() }
-                                ),
-                                singleLine = true,
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    cursorColor = MaterialTheme.colorScheme.primary,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                ),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                        }
-                    }
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .focusRequester(focusRequester),
+                        textStyle = MaterialTheme.typography.headlineLarge.copy(
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontSize = 64.sp
+                        ),
+                        visualTransformation = FourDigitDashTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }
+                        ),
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            cursorColor = MaterialTheme.colorScheme.primary,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                    ),
+                        shape = RoundedCornerShape(8.dp)
+                    )
                     // Search field for consumer name or meter serial number
                     Text(
                         "Enter Consumer Name or Water Meter No.",
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 100.dp)
+                        modifier = Modifier.padding(top = 85.dp)
                     )
                     ExposedDropdownMenuBox(
                         expanded = showSuggestions && consumerSuggestions.isNotEmpty(),
@@ -313,7 +344,6 @@ fun MeterReading(
                                         meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
                                     }
                                 },
-//                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                             )
                         }
                     }
@@ -401,7 +431,7 @@ fun MeterReading(
                                 showErrorDialog = true
                                 return@Button
                             }
-                            meterReadingViewModel.recordNewReading(reading, readerId)
+                            meterReadingViewModel.recordNewReading(reading)
                         },
                         enabled = isSubmitEnabled,
                         modifier = Modifier
@@ -416,13 +446,13 @@ fun MeterReading(
                     Button(
                         onClick = {
                             searchInput = ""
-                            digitStates.forEach { it.value = "" }
+                            presentReading = ""
                             isChecked = false
                             consumerViewModel.resetConsumer()
                             meterReadingViewModel.resetSaveStatus()
                             showSuggestions = false
                             coroutineScope.launch {
-                                digitFocusRequesters.firstOrNull()?.requestFocus()
+                                focusRequester.requestFocus()
                             }
                         },
                         modifier = Modifier

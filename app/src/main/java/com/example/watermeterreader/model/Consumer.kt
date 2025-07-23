@@ -9,11 +9,12 @@ data class Consumer(
     val consumerName: String,
     val serviceAddress: String,
     val consumerType: String,
+    val readingID: String? = null,
 
     val otherCharges: Double,
     val meterloan: Double,
     var lastRecordedReading: Int,
     var lastReadingDate: Timestamp? = null
 ){
-    constructor() : this("", "", "", "", "", 0.0, 0.0,0)
+    constructor() : this("", "", "", "", "","", 0.0, 0.0,0)
 }

@@ -1,8 +1,7 @@
-@file:Suppress("KotlinConstantConditions")
-
 package com.example.watermeterreader
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,9 @@ import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @SuppressLint("DefaultLocale")
 @Composable
@@ -60,13 +62,14 @@ fun Bill(
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
     waterMeterDetailsViewModel: WaterMeterDetailsViewModel = hiltViewModel(),
     userViewModel: UserViewModel = hiltViewModel(),
-    consumerAccountNumber: String
+    readingID: String
 ) {
     val consumer by consumerViewModel.consumer.collectAsStateWithLifecycle()
     val meterReading by meterReadingViewModel.currentMeterReadingDetails.collectAsStateWithLifecycle()
     val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
     val userData by userViewModel.userData.collectAsStateWithLifecycle()
 
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showPrintDialog by remember { mutableStateOf(false) }
@@ -76,34 +79,52 @@ fun Bill(
     var showPrinterSelection by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    LaunchedEffect(consumerAccountNumber) {
-        if (consumerAccountNumber.isBlank()) {
-            errorMessage = "Invalid account number provided."
+    LaunchedEffect(readingID) {
+        if (readingID.isBlank()) {
+            errorMessage = "Invalid reading ID provided."
             isLoading = false
             return@LaunchedEffect
         }
         isLoading = true
-        consumerViewModel.searchConsumerByAccountNumber(consumerAccountNumber) { success ->
-            if (success) {
-                meterReadingViewModel.fetchLatestReadingDetailsForConsumer(consumerAccountNumber)
-            } else {
-                errorMessage = "Consumer not found for account number: $consumerAccountNumber"
+        Log.d("Bill", "Fetching reading for ID: $readingID")
+        meterReadingViewModel.fetchReadingById(readingID)
+
+        // Retry fetching if initial attempt fails due to sync delay
+        var retryCount = 0
+        val maxRetries = 3
+        while (retryCount < maxRetries && meterReading == null) {
+            delay(1000) // Wait 1 second before retrying
+            Log.d("Bill", "Retry $retryCount: Fetching reading for ID: $readingID")
+            meterReadingViewModel.fetchReadingById(readingID)
+            retryCount++
+        }
+
+        // If still no reading after retries, show error
+        if (meterReading == null) {
+            errorMessage = "Reading not found for ID: $readingID after $maxRetries retries."
+            isLoading = false
+            return@LaunchedEffect
+        }
+
+        // Fetch consumer using consumerAccountNumber from meterReading
+        meterReading?.consumerAccountNumber?.let { accountNumber ->
+            Log.d("Bill", "Fetching consumer for account: $accountNumber")
+            consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
+                if (success) {
+                    waterMeterDetailsViewModel.getWaterMeterDetailsByID()
+                    Log.d("Bill", "Consumer fetched successfully for account: $accountNumber")
+                } else {
+                    errorMessage = "Consumer not found for account: $accountNumber"
+                    Log.e("Bill", "Failed to fetch consumer for account: $accountNumber")
+                }
+                isLoading = false
             }
+        } ?: run {
+            errorMessage = "Reading data not available for ID: $readingID"
+            Log.e("Bill", "No consumer account number in reading for ID: $readingID")
+            meterReadingViewModel.forceSyncPendingReadings()
             isLoading = false
         }
-    }
-
-    if (showPrintDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrintDialog = false },
-            title = { Text(if (isPrintingSuccess == true) "Print Success" else "Print Error") },
-            text = { Text(printStatusMessage) },
-            confirmButton = {
-                TextButton(onClick = { showPrintDialog = false }) {
-                    Text("OK")
-                }
-            }
-        )
     }
 
     Scaffold(
@@ -158,38 +179,41 @@ fun Bill(
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Bill Details",
+                        "A. SERVICE INFORMATION",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    DetailItem("Account Number", consumer?.consumerAccountNumber ?: "N/A")
+                    DetailItem("Consumer Name", consumer?.consumerName ?: "N/A")
+                    DetailItem("Service Address", consumer?.serviceAddress ?: "N/A")
+                    DetailItem("Consumer Type", consumer?.consumerType ?: "N/A")
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Text(
+                        "B. METERING INFORMATION",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                     DetailItem("Meter Serial Number", consumer?.meterSerialNumber ?: "N/A")
-                    DetailItem("Account Number", consumer?.consumerAccountNumber ?: "N/A")
-                    DetailItem("Consumer Name", consumer?.consumerName ?: "N/A")
-                    DetailItem("Service Address", consumer?.serviceAddress ?: "N/A")
-                    DetailItem("Consumer Type", consumer?.consumerType ?: "N/A")
-                    DetailItem(
-                        "Billing Period",
-                        waterMeterDetails?.let {
-                            "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
-                                    "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
-                        } ?: "N/A"
+                    DetailItem("Previous Reading", meterReading?.previousReading?.toString() ?: "N/A")
+                    DetailItem("Present Reading", meterReading?.presentReading?.toString() ?: "N/A")
+                    DetailItem("Cubic Meter Used", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Text(
+                        "C. BILLING DETAILS",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
+                    DetailItem("Billing Period:", waterMeterDetails?.let { "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " + "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}" } ?: "N/A")
+                    DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
+                    DetailItem("Due Date:", waterMeterDetails?.billingPeriodTo?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
+                    DetailItem("Basic Charge: ", meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A")
                     DetailItem("Meter Loan", consumer?.meterloan?.formatAsCurrency() ?: "N/A")
                     DetailItem("Other Charges", consumer?.otherCharges?.formatAsCurrency() ?: "N/A")
-                    DetailItem(
-                        "Previous Reading",
-                        meterReading?.previousReading?.toString() ?: "N/A"
-                    )
-                    DetailItem("Present Reading", meterReading?.presentReading?.toString() ?: "N/A")
-                    DetailItem(
-                        "Cubic Meter Used",
-                        meterReading?.cubicMeterUsed?.toString() ?: "N/A"
-                    )
-                    DetailItem(
-                        "Rate Applied (₱/m³)",
-                        meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A"
-                    )
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -215,25 +239,7 @@ fun Bill(
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = {
-                            if (consumer != null && meterReading != null) {
-                                printReceipt(
-                                    context = context,
-                                    printerConnection = selectedPrinter,
-                                    consumer = consumer!!,
-                                    meterReading = meterReading!!,
-                                    waterMeterDetails = waterMeterDetails,
-                                    userData = userData!!,
-                                    onResult = { success, message ->
-                                        printStatusMessage = message
-                                        isPrintingSuccess = success
-                                        showPrintDialog = true
-                                    }
-                                )
-                            } else {
-                                printStatusMessage = "Consumer or meter reading data missing"
-                                isPrintingSuccess = false
-                                showPrintDialog = true
-                            }
+                            showPrinterSelection = true
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = consumer != null && meterReading != null
@@ -253,10 +259,45 @@ fun Bill(
                 }
             }
         }
+        if (showPrintDialog) {
+            AlertDialog(
+                onDismissRequest = { showPrintDialog = false },
+                title = { Text(if (isPrintingSuccess == true) "Print Success" else "Print Error") },
+                text = { Text(printStatusMessage) },
+                confirmButton = {
+                    TextButton(onClick = { showPrintDialog = false }) {
+                        Text("OK")
+                    }
+                }
+            )
+        }
         if (showPrinterSelection) {
             PrinterSelectionScreen { printer ->
                 selectedPrinter = printer
                 showPrinterSelection = false
+                if (printer != null && consumer != null && meterReading != null && userData != null) {
+                    printReceipt(
+                        context = context,
+                        printerConnection = printer,
+                        consumer = consumer!!,
+                        meterReading = meterReading!!,
+                        waterMeterDetails = waterMeterDetails,
+                        userData = userData!!,
+                        onResult = { success, message ->
+                            printStatusMessage = message
+                            isPrintingSuccess = success
+                            showPrintDialog = true
+                        }
+                    )
+                } else {
+                    printStatusMessage = when {
+                        printer == null -> "Printer not selected."
+                        consumer == null || meterReading == null -> "Consumer or meter reading data missing."
+                        else -> "User data missing."
+                    }
+                    isPrintingSuccess = false
+                    showPrintDialog = true
+                }
             }
         }
     }

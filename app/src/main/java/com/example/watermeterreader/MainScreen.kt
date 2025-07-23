@@ -75,7 +75,7 @@ fun MainScreen(
         AlertDialog(
             onDismissRequest = { showClearReadingsConfirmationDialog.value = false },
             title = { Text("Confirm Clear Readings") },
-            text = { Text("Are you sure you want to clear all your meter readings in your assigned area from this device? This action cannot be undone.") },
+            text = { Text("Are you sure you want to clear all your meter readings in your assigned area office from this device? This action cannot be undone and will only affect readings you recorded in your area.") },
             confirmButton = {
                 Button(
                     onClick = {

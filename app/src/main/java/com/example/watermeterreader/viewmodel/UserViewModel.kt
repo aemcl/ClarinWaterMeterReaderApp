@@ -31,6 +31,14 @@ class UserViewModel @Inject constructor(
         }
     }
 
+    init {
+        userRepository.getCurrentUserEmail()?.let { email ->
+            fetchUserDataByEmail(email)
+            viewModelScope.launch {
+                userRepository.updateUserIdInFirestore() // Remove after running once
+            }
+        }
+    }
     fun fetchCurrentUserData(){
         val currentUserEmail = userRepository.getCurrentUserEmail()
         if (currentUserEmail != null) {

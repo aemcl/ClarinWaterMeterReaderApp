@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,9 +47,10 @@ fun History(
 ) {
     val meterReadings by meterReadingViewModel.allMeterReadings.collectAsStateWithLifecycle()
     val userData by userViewModel.userData.collectAsStateWithLifecycle()
+    val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
+    val syncMessage by meterReadingViewModel.syncMessage.collectAsStateWithLifecycle()
 
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-    val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
 
     val onRefresh = {
         meterReadingViewModel.refreshMeterReadings()
@@ -81,6 +83,22 @@ fun History(
             onRefresh = onRefresh,
             modifier = Modifier.padding(paddingValues)
         ) {
+            // Show sync error message if present
+            if (syncMessage != null && !isRefreshing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = syncMessage ?: "An error occurred",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
             // Handle empty state
             if (meterReadings.isEmpty() && !isRefreshing) {
                 Box(

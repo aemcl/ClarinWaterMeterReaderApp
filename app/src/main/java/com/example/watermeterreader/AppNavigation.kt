@@ -104,16 +104,12 @@ fun AppNavigation(
             )
         }
         composable(
-            route = "${Routes.seebill}/{consumerAccountNumber}",
-            arguments = listOf(navArgument("consumerAccountNumber") { type = NavType.StringType })
+            route = "${Routes.seebill}/{readingID}",
+            arguments = listOf(navArgument("readingID") { type = NavType.StringType })
         ) { backStackEntry ->
-            val consumerAccountNumber = backStackEntry.arguments?.getString("consumerAccountNumber") ?: ""
             Bill(
                 navController = navController,
-                consumerViewModel = hiltViewModel(),
-                meterReadingViewModel = hiltViewModel(),
-                waterMeterDetailsViewModel = hiltViewModel(),
-                consumerAccountNumber = consumerAccountNumber
+                readingID = backStackEntry.arguments?.getString("readingID") ?: ""
             )
         }
         composable(Routes.unreadList) {

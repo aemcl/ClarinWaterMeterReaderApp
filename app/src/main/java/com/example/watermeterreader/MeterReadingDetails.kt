@@ -1,6 +1,7 @@
 package com.example.watermeterreader
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,11 +49,13 @@ import com.example.watermeterreader.utils.PrinterSelectionScreen
 import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.SaveReadingStatus
 import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Locale
-
 @SuppressLint("DefaultLocale")
 @Composable
 fun MeterReadingDetails(
@@ -79,7 +82,6 @@ fun MeterReadingDetails(
     val context = LocalContext.current
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
-    // Fetch data
     LaunchedEffect(readingID) {
         if (readingID.isBlank()) {
             errorMessage = "Invalid reading ID provided."
@@ -87,18 +89,43 @@ fun MeterReadingDetails(
             return@LaunchedEffect
         }
         isLoading = true
+        Log.d("MeterReadingDetails", "Fetching reading for ID: $readingID")
         meterReadingViewModel.fetchReadingById(readingID)
+
+        // Retry fetching if initial attempt fails due to sync delay
+        var retryCount = 0
+        val maxRetries = 3
+        while (retryCount < maxRetries && meterReading == null) {
+            delay(1000) // Wait 1 second before retrying
+            Log.d("MeterReadingDetails", "Retry $retryCount: Fetching reading for ID: $readingID")
+            meterReadingViewModel.fetchReadingById(readingID)
+            retryCount++
+        }
+
+        // If still no reading after retries, show error
+        if (meterReading == null) {
+            errorMessage = "Reading not found for ID: $readingID after $maxRetries retries."
+            isLoading = false
+            return@LaunchedEffect
+        }
+
+        // Fetch consumer only if meterReading is available
         meterReading?.consumerAccountNumber?.let { accountNumber ->
+            Log.d("MeterReadingDetails", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
                 if (success) {
                     waterMeterDetailsViewModel.getWaterMeterDetailsByID()
+                    Log.d("MeterReadingDetails", "Consumer fetched successfully for account: $accountNumber")
                 } else {
                     errorMessage = "Consumer not found for reading ID: $readingID"
+                    Log.e("MeterReadingDetails", "Failed to fetch consumer for account: $accountNumber")
                 }
                 isLoading = false
             }
         } ?: run {
-            errorMessage = "Reading data not available."
+            errorMessage = "Reading data not available for ID: $readingID"
+            Log.e("MeterReadingDetails", "No consumer account number in reading for ID: $readingID")
+            meterReadingViewModel.forceSyncPendingReadings()
             isLoading = false
         }
     }
@@ -140,7 +167,7 @@ fun MeterReadingDetails(
                         text = errorMessage ?: "An error occurred",
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp) // Added padding for error message
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             }
@@ -191,7 +218,8 @@ fun MeterReadingDetails(
                     )
                     DetailItem(
                         "Reading Date:",
-                        meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
+                        meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A"
+                    )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -204,7 +232,7 @@ fun MeterReadingDetails(
                         Text(
                             "Current Amount Due: ₱",
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Medium
                         )
                         Text(
                             String.format("%.2f", meterReading?.amount ?: 0.0),
@@ -220,9 +248,9 @@ fun MeterReadingDetails(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         Button(
-                            onClick = { navController.navigate("${Routes.seebill}/$consumerAccountNumber") },
+                            onClick = { navController.navigate("${Routes.seebill}/$readingID") },
                             colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary),
-                            enabled = consumerAccountNumber.isNotBlank(),
+                            enabled = readingID.isNotBlank(),
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                         ) {
                             Text("See Bill", fontSize = 20.sp)
@@ -236,7 +264,7 @@ fun MeterReadingDetails(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center // Center content in button
+                                horizontalArrangement = Arrangement.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Print,
@@ -268,7 +296,6 @@ fun MeterReadingDetails(
             PrinterSelectionScreen { printer ->
                 selectedPrinter = printer
                 showPrinterSelection = false
-                // Call printReceipt here AFTER a printer is selected
                 if (printer != null && consumer != null && meterReading != null && userData != null) {
                     printReceipt(
                         context = context,

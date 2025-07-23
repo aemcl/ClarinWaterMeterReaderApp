@@ -45,7 +45,7 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
                         if (consumer != null) {
                             val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                                 .format(reading.readingDate.toDate())
-                            meterReadingRepository.localDao.insert(reading.toEntity(consumer, billingPeriod))
+                            meterReadingRepository.meterReadingDao.insert(reading.toEntity(consumer, billingPeriod))
                         }
                     }
                 }

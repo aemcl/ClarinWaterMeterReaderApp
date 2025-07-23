@@ -4,11 +4,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.Consumer
-import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.model.UserData
 import com.example.watermeterreader.model.WaterMeterDetailsData
+import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.UserRepository
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +48,7 @@ class ConsumerListViewModel @Inject constructor(
     init {
         observeCurrentUserAndFetchConsumers()
     }
+
     private fun observeCurrentUserAndFetchConsumers() {
         viewModelScope.launch {
             val userEmail = userRepository.getCurrentUserEmail()
@@ -119,48 +122,64 @@ class ConsumerListViewModel @Inject constructor(
         val waterMeterDetails = waterMeterDetailsSnapshot.toObject(WaterMeterDetailsData::class.java)
             ?: run {
                 _error.value = "Water meter details not found"
+                Log.e("ConsumerListViewModel", "Water meter details not found for document VGidpT3dQEvPJmOw3U5n")
                 return
             }
 
         val billingPeriodFrom = waterMeterDetails.billingPeriodFrom
         val billingPeriodTo = waterMeterDetails.billingPeriodTo
-
-        Log.d("ConsumerListViewModel", "updateFilteredLists - Billing Period From: $billingPeriodFrom, To: $billingPeriodTo")
+        Log.d("ConsumerListViewModel", "Billing Period - From: ${billingPeriodFrom.toDate()}, To: ${billingPeriodTo.toDate()}")
 
         val unread = mutableListOf<Consumer>()
         val read = mutableListOf<Consumer>()
         val penalty = mutableListOf<Consumer>()
-
-        Log.d("ConsumerListViewModel", "updateFilteredLists - Processing ${allConsumersInArea.size} consumers for area: $meterReaderAreaOffice")
+        val readingIds = mutableMapOf<String, String>()
 
         allConsumersInArea.forEach { consumer ->
-            if (consumer.serviceAddress.contains(meterReaderAreaOffice, ignoreCase = true) || consumer.serviceAddress.contains(meterReaderAreaOffice, ignoreCase = true)) {
-                val readingsSnapshot = db.collection("meterReadings")
-                    .whereEqualTo("consumerAccountNumber", consumer.consumerAccountNumber)
-                    .whereGreaterThanOrEqualTo("readingDate", billingPeriodFrom)
-                    .whereLessThanOrEqualTo("readingDate", billingPeriodTo)
-                    .get()
-                    .await()
-                val readings = readingsSnapshot.toObjects(MeterReadingData::class.java)
-                Log.d("ConsumerListViewModel", "updateFilteredLists - Found ${readings.size} readings for ${consumer.consumerAccountNumber}")
-
-                if (readings.isEmpty()) {
-                    Log.d("ConsumerListViewModel", "updateFilteredLists - Adding ${consumer.consumerAccountNumber} to UNREAD")
+            if (consumer.serviceAddress.contains(meterReaderAreaOffice, ignoreCase = true)) {
+                val latestReadingId = getLatestReadingIdForConsumer(
+                    consumer.consumerAccountNumber,
+                    billingPeriodFrom,
+                    billingPeriodTo
+                )
+                if (latestReadingId == null) {
                     unread.add(consumer)
                 } else {
-                    Log.d("ConsumerListViewModel", "updateFilteredLists - Adding ${consumer.consumerAccountNumber} to READ")
-                    read.add(consumer)
+                    read.add(consumer.copy(readingID = latestReadingId))
+                    readingIds[consumer.consumerAccountNumber] = latestReadingId
                 }
                 if (consumer.otherCharges > 0) {
-                    penalty.add(consumer)
+                    penalty.add(consumer.copy(readingID = latestReadingId))
                 }
+            } else {
+                Log.d("ConsumerListViewModel", "Consumer ${consumer.consumerAccountNumber} skipped, serviceAddress ${consumer.serviceAddress} does not match $meterReaderAreaOffice")
             }
         }
 
         _unreadConsumers.value = unread
         _readConsumers.value = read
         _penaltyConsumers.value = penalty
+        Log.d("ConsumerListViewModel", "Updated lists - Unread: ${unread.size}, Read: ${read.size}, Penalty: ${penalty.size}")
+    }
 
-        Log.d("ConsumerListViewModel", "Unread: ${unread.size}, Read: ${read.size}, Penalty: ${penalty.size}")
+    suspend fun getLatestReadingIdForConsumer(
+        consumerAccountNumber: String,
+        billingPeriodFrom: Timestamp,
+        billingPeriodTo: Timestamp
+    ): String? {
+        return try {
+            val readingsSnapshot = db.collection("meterReadings")
+                .whereEqualTo("consumerAccountNumber", consumerAccountNumber)
+                .whereGreaterThanOrEqualTo("readingDate", billingPeriodFrom)
+                .whereLessThanOrEqualTo("readingDate", billingPeriodTo)
+                .orderBy("readingDate", Query.Direction.DESCENDING)
+                .limit(1)
+                .get()
+                .await()
+            readingsSnapshot.documents.firstOrNull()?.id
+        } catch (e: Exception) {
+            Log.e("ConsumerListViewModel", "Error fetching latest reading ID for $consumerAccountNumber", e)
+            null
+        }
     }
 }
