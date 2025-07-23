@@ -2,12 +2,18 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "e8787d7dcd22726418a4f6615794ff6f",
+    "identityHash": "a644066246fdc3d51a7f9cb599d9d02d",
     "entities": [
       {
         "tableName": "meter_readings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`meterSerial` TEXT NOT NULL, `consumerAccountNumber` TEXT NOT NULL, `presentReading` REAL NOT NULL, `previousReading` REAL NOT NULL, `cubicMeterUsed` REAL NOT NULL, `amount` REAL NOT NULL, `meterLoan` REAL NOT NULL, `otherCharges` REAL NOT NULL, `consumerName` TEXT NOT NULL, `serviceAddress` TEXT NOT NULL, `billingPeriod` TEXT NOT NULL, `isSynced` INTEGER NOT NULL, `readingID` TEXT NOT NULL, `readByUserId` TEXT NOT NULL, `readingDate` INTEGER NOT NULL, `ratePerCubicMeter` REAL NOT NULL, PRIMARY KEY(`meterSerial`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`readingID` TEXT NOT NULL, `meterSerial` TEXT NOT NULL, `consumerAccountNumber` TEXT NOT NULL, `presentReading` REAL NOT NULL, `previousReading` REAL NOT NULL, `cubicMeterUsed` REAL NOT NULL, `amount` REAL NOT NULL, `meterLoan` REAL NOT NULL, `otherCharges` REAL NOT NULL, `consumerName` TEXT NOT NULL, `serviceAddress` TEXT NOT NULL, `billingPeriod` TEXT NOT NULL, `isSynced` INTEGER NOT NULL, `readByUserId` TEXT NOT NULL, `readingDate` INTEGER NOT NULL, `ratePerCubicMeter` REAL NOT NULL, PRIMARY KEY(`readingID`))",
         "fields": [
+          {
+            "fieldPath": "readingID",
+            "columnName": "readingID",
+            "affinity": "TEXT",
+            "notNull": true
+          },
           {
             "fieldPath": "meterSerial",
             "columnName": "meterSerial",
@@ -81,12 +87,6 @@
             "notNull": true
           },
           {
-            "fieldPath": "readingID",
-            "columnName": "readingID",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
             "fieldPath": "readByUserId",
             "columnName": "readByUserId",
             "affinity": "TEXT",
@@ -108,7 +108,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "meterSerial"
+            "readingID"
           ]
         },
         "indices": [
@@ -138,6 +138,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_meter_readings_readingDate` ON `${TABLE_NAME}` (`readingDate`)"
+          },
+          {
+            "name": "index_meter_readings_isSynced",
+            "unique": false,
+            "columnNames": [
+              "isSynced"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meter_readings_isSynced` ON `${TABLE_NAME}` (`isSynced`)"
           }
         ]
       },
@@ -302,7 +311,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e8787d7dcd22726418a4f6615794ff6f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a644066246fdc3d51a7f9cb599d9d02d')"
     ]
   }
 }

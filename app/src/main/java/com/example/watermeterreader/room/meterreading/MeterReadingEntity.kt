@@ -8,17 +8,20 @@ import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.utils.MeterReading
 import com.google.firebase.Timestamp
 import java.util.Date
+import java.util.UUID
 
 @Entity(
     tableName = "meter_readings",
     indices = [
         Index(value = ["consumerAccountNumber"]),
         Index(value = ["serviceAddress"]),
-        Index(value = ["readingDate"])
+        Index(value = ["readingDate"]),
+        Index(value = ["isSynced"])
     ]
 )
 data class MeterReadingEntity(
-    @PrimaryKey val meterSerial: String,
+    @PrimaryKey val readingID: String = "",
+    val meterSerial: String,
     val consumerAccountNumber: String,
     val presentReading: Double,
     val previousReading: Double,
@@ -30,7 +33,6 @@ data class MeterReadingEntity(
     val serviceAddress: String,
     val billingPeriod: String,
     val isSynced: Boolean = false,
-    val readingID: String = "", // Firestore document ID
     val readByUserId: String = "",
     val readingDate: Long = System.currentTimeMillis(),
     val ratePerCubicMeter: Double
@@ -68,14 +70,14 @@ fun MeterReading.toEntity(readingID: String = ""): MeterReadingEntity {
         serviceAddress = serviceAddress,
         billingPeriod = billingPeriod,
         isSynced = false,
-        readingID = readingID,
         readingDate = System.currentTimeMillis(),
         ratePerCubicMeter = ratePerCubicMeter
     )
 }
 
-fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String): MeterReadingEntity {
+fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String,isSyncedStatus: Boolean = false, localIdToUse: String? = null): MeterReadingEntity {
     return MeterReadingEntity(
+        readingID = localIdToUse ?: this.readingID.ifEmpty { UUID.randomUUID().toString() },
         meterSerial = meterSerialNumber,
         consumerAccountNumber = consumerAccountNumber,
         presentReading = presentReading.toDouble(),
@@ -88,7 +90,6 @@ fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String): MeterR
         serviceAddress = consumer.serviceAddress,
         billingPeriod = billingPeriod,
         isSynced = false,
-        readingID = readingID,
         readingDate = readingDate.toDate().time,
         ratePerCubicMeter = ratePerCubicMeter.toDouble()
     )

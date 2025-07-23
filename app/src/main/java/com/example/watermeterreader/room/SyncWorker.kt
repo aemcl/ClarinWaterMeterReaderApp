@@ -21,22 +21,33 @@ import java.util.Date
 
 @HiltWorker
 class SyncWorker @AssistedInject constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
-    private val dao: MeterReadingDao,
-    private val firestore: FirebaseFirestore,
-    private val meterReadingRepository: MeterReadingRepository
-) : CoroutineWorker(context, params) {
+    @Assisted appContext: Context,
+    @Assisted workerParams: WorkerParameters,
+    private val meterReadingRepository: MeterReadingRepository // Injected
+) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        try {
-            Log.d("SyncWorker", "Starting sync of local readings")
-            meterReadingRepository.syncLocalReadings()
-            Log.d("SyncWorker", "Sync completed successfully")
-            return Result.success()
+        Log.d("SyncWorker", "Starting sync work...")
+        return try {
+            val syncResult = meterReadingRepository.syncLocalReadings()
+
+            syncResult.fold(
+                onSuccess = { (successfulSyncs, failedSyncs) ->
+                    Log.d("SyncWorker", "Sync finished. Successful: $successfulSyncs, Failed: $failedSyncs")
+                    if (failedSyncs > 0) {
+                        Result.retry() // Or Result.failure() if you don't want WorkManager to retry
+                    } else {
+                        Result.success()
+                    }
+                },
+                onFailure = {
+                    Log.e("SyncWorker", "Sync failed with general error", it)
+                    Result.retry() // Or Result.failure()
+                }
+            )
         } catch (e: Exception) {
-            Log.e("SyncWorker", "Error syncing readings", e)
-            return Result.retry()
+            Log.e("SyncWorker", "Exception in doWork", e)
+            Result.failure()
         }
     }
 }
