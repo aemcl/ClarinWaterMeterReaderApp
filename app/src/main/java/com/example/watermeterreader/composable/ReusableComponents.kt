@@ -128,7 +128,7 @@ fun ListCard(
                 } else {
                     Modifier
                 }
-            ),//should navigate to reading details on each unique id
+            ),
         shape = RoundedCornerShape(10.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onPrimary)
@@ -144,7 +144,6 @@ fun ListCard(
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.onPrimary)//circle holder for icon and profile pic
             ){
-
                 image?.let {
                     Image(
                         painter = painterResource(id = it),
@@ -172,15 +171,13 @@ fun ListCard(
                     .weight(1f)
                     .padding(start = 16.dp)
             ) {
-                Text(text = label, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text(text = secondText, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 0.9.em)
-                Text(text = thirdText, fontSize = 14.sp)
+                Text(text = label, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text(text = secondText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 1.2.em)
+                Text(text = thirdText, fontSize = 12.sp)
             }
         }
     }
 }
-
-
 
 @Composable
 fun InputField(
@@ -216,8 +213,8 @@ fun DetailItem(label: String, value: String, textColor: Color = MaterialTheme.co
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = textColor)
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textColor)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
     }
 }
 
@@ -226,9 +223,6 @@ fun DetailItem(label: String, value: String, textColor: Color = MaterialTheme.co
 fun InnerCard(
     title: String,
     content: String,
-    bottomAdditionaltext: Dp = 19.dp,
-    titleFontsize: TextUnit = 64.sp,
-    peso: String = "₱",
     additionalText: String,
     progress: Float? = null, //progress bar
     cardColor: Color = MaterialTheme.colorScheme.onPrimary,
@@ -237,6 +231,7 @@ fun InnerCard(
     clickableStatus: Boolean = true,
     navController: NavController
 ) {
+    var  titleFontsize: TextUnit = 50.sp
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -255,7 +250,7 @@ fun InnerCard(
         ) {
             Text(
                 text = title,
-                lineHeight = 50.sp,
+                lineHeight = 12.sp,
                 fontSize = titleFontsize,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor,
@@ -264,20 +259,17 @@ fun InnerCard(
             Text(
                 text = content,
                 fontSize = 20.sp,
-                color = textColor,
-                modifier = Modifier.padding(top = 10.dp)
+                color = textColor
             )
             Text(
                 text = additionalText,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(bottom = bottomAdditionaltext)
+                color = MaterialTheme.colorScheme.primaryContainer
             )
             if (progress != null) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, top = 10.dp, end = 10.dp),
+                        .fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LinearProgressIndicator(
@@ -291,10 +283,9 @@ fun InnerCard(
                     )
                     Text(
                         text = "${progress.toInt()}%",
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         color = textColor,
-                        modifier = Modifier
-                            .padding(start = 5.dp) // Small gap between progress bar and text
+                        modifier = Modifier.padding(start = 4.dp)
                     )
                 }
             }
@@ -325,8 +316,8 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
             // Left date section
             Card(
                 modifier = Modifier
-                    .width(167.dp)
-                    .height(80.dp),
+                    .width(164.dp)
+                    .height(76.dp),
                 shape = RoundedCornerShape(15.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onPrimary)
@@ -346,13 +337,13 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                         ){
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodDayFrom}",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 70.sp,
-                                modifier = Modifier.alignByBaseline()
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 52.sp,
+                                modifier = Modifier.alignByBaseline().padding(top = 8.dp)
                             )
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodMonthFrom ?: "January"}\n${waterMeterDetails?.billingPeriodYearFrom ?: "2025"}",
-                                fontSize = 20.sp,
+                                fontSize = 16.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 17.dp)
                             )
@@ -394,12 +385,12 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                                 text = "${waterMeterDetails?.billingPeriodDayTo}",
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 70.sp,
-                                modifier = Modifier.alignByBaseline()
+                                fontSize = 52.sp,
+                                modifier = Modifier.alignByBaseline().padding(top = 8.dp)
                             )
                             Text(
                                 text = "${waterMeterDetails?.billingPeriodMonthTo}"+"\n"+"${waterMeterDetails?.billingPeriodYearTo}",
-                                fontSize = 20.sp,
+                                fontSize = 16.sp,
                                 lineHeight = 22.sp,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 textAlign = TextAlign.Center,
@@ -412,7 +403,6 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
         }
     }
 }
-
 
 @Composable
 fun LoadingScreen(modifier: Modifier = Modifier) {
@@ -441,9 +431,7 @@ fun SettingsProfileLayout(
                 pageTitle = "Profile",
                 actionIcon = null,
                 actionTitle = "",
-                onNavigationClick = {
-                    navController.popBackStack()
-                },
+                onNavigationClick = { navController.popBackStack() },
                 onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.primaryContainer
@@ -487,7 +475,7 @@ fun SettingsProfileLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 98.dp),
-            contentAlignment = Alignment.TopCenter // Centers the child Box
+            contentAlignment = Alignment.TopCenter
         ) {
             // Outer Box for green border
             Box(

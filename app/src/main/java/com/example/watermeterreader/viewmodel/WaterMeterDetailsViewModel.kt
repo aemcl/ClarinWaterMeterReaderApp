@@ -65,36 +65,4 @@ class WaterMeterDetailsViewModel @Inject constructor(
             }
         }
     }
-
-    fun getWaterMeterDetailsByConsumerAccountNumber(accountNumber: String) {
-        _isLoading.value = true
-        viewModelScope.launch {
-            try {
-                // Assume a field in consumers collection links to waterMeterDetails ID
-                val consumerSnapshot = db.collection("consumers")
-                    .whereEqualTo("consumerAccountNumber", accountNumber)
-                    .limit(1)
-                    .get()
-                    .await()
-                val waterMeterId = consumerSnapshot.documents.firstOrNull()?.getString("waterMeterId")
-                    ?: "VGidpT3dQEvPJmOw3U5n" // Fallback to default ID
-                val documentSnapshot = db.collection("waterMeterDetails")
-                    .document(waterMeterId)
-                    .get()
-                    .await()
-                val details = if (documentSnapshot.exists()) {
-                    documentSnapshot.toObject(WaterMeterDetailsData::class.java)
-                } else {
-                    WaterMeterDetailsData()
-                }
-                _waterMeterDetails.value = details
-                _error.value = if (details == null) "Water meter details not found" else null
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Failed to fetch water meter details"
-                _waterMeterDetails.value = null
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
 }

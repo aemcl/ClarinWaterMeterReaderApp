@@ -72,17 +72,14 @@ fun RequestBluetoothPermissions(
             Manifest.permission.BLUETOOTH_ADMIN
         )
     }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissionsResult ->
         if (permissionsResult.all { it.value }) {
             onPermissionsGranted()
         } else {
-            // Handle permission denial (e.g., show a message)
         }
     }
-
     LaunchedEffect(Unit) {
         val allPermissionsGranted = permissions.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -105,7 +102,6 @@ fun PrinterSelectionScreen(
     var permissionError by remember { mutableStateOf<String?>(null) }
 
     RequestBluetoothPermissions {
-        // Check permissions before calling getList()
         val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
         } else {
@@ -118,7 +114,6 @@ fun PrinterSelectionScreen(
             permissionError = "Missing permissions: ${missingPermissions.joinToString(", ")}"
             return@RequestBluetoothPermissions
         }
-
         try {
             val bluetoothPrinters = BluetoothPrintersConnections().getList()?.toList() ?: emptyList()
             printers = bluetoothPrinters
@@ -127,7 +122,6 @@ fun PrinterSelectionScreen(
             permissionError = "Permission error: ${e.message}"
         }
     }
-
     if (permissionError != null) {
         AlertDialog(
             onDismissRequest = { permissionError = null },
@@ -140,7 +134,6 @@ fun PrinterSelectionScreen(
             }
         )
     }
-
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -183,7 +176,6 @@ fun printReceipt(
 ) {
     CoroutineScope(Dispatchers.IO).launch {
         try {
-            // Check permissions before initializing printer
             val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
             } else {
@@ -287,7 +279,6 @@ open class BluetoothConnections {
 
     @SuppressLint("MissingPermission")
     open fun getList(): Array<BluetoothConnection>? {
-        // Permissions should be checked by the caller (e.g., PrinterSelectionScreen)
         if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled) {
             return null
         }
@@ -296,7 +287,7 @@ open class BluetoothConnections {
             return bluetoothDevicesList.map { BluetoothConnection(it) }.toTypedArray()
         } catch (e: SecurityException) {
             e.printStackTrace()
-            return null // Handle permission error gracefully
+            return null
         }
     }
 }
@@ -305,7 +296,6 @@ class BluetoothPrintersConnections : BluetoothConnections() {
     companion object {
         @SuppressLint("MissingPermission")
         fun selectFirstPaired(): BluetoothConnection? {
-            // Permissions should be checked by the caller (e.g., printReceipt)
             try {
                 val printers = BluetoothPrintersConnections()
                 val bluetoothPrinters = printers.getList() ?: return null
@@ -321,7 +311,7 @@ class BluetoothPrintersConnections : BluetoothConnections() {
                 return null
             } catch (e: SecurityException) {
                 e.printStackTrace()
-                return null // Handle permission error gracefully
+                return null
             }
         }
     }

@@ -11,7 +11,7 @@ interface MeterReadingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(reading: MeterReadingEntity): Long
 
-    @Update // Use @Update for modifying existing entities
+    @Update
     suspend fun update(reading: MeterReadingEntity)
 
     @Query("SELECT * FROM meter_readings WHERE readingID = :readingID")
@@ -20,9 +20,8 @@ interface MeterReadingDao {
     @Query("SELECT * FROM meter_readings WHERE consumerAccountNumber = :consumerAccountNumber")
     fun getReadingsForConsumerAccount(consumerAccountNumber: String): Flow<List<MeterReadingEntity>>
 
-    // --- NEW/MODIFIED for Sync ---
     @Query("SELECT * FROM meter_readings WHERE isSynced = 0")
-    fun getUnsyncedReadings(): Flow<List<MeterReadingEntity>> // Flow for reactivity
+    fun getUnsyncedReadings(): Flow<List<MeterReadingEntity>>
 
     @Query("SELECT * FROM meter_readings WHERE isSynced = 0")
     suspend fun getUnsyncedReadingsList(): List<MeterReadingEntity>

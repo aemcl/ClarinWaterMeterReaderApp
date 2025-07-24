@@ -1,4 +1,5 @@
 package com.example.watermeterreader
+
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -44,7 +46,6 @@ import androidx.navigation.NavController
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 
-
 @Composable
 fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
     var email by remember { mutableStateOf("") }
@@ -62,7 +63,6 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
             }
             is AuthState.Error -> Toast.makeText(context,
                 state.message, Toast.LENGTH_SHORT).show()
-            // AuthState.Loading and AuthState.Unauthenticated are handled by UI elements
             else -> Unit
         }
     }
@@ -71,44 +71,36 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .verticalScroll(scrollState) // Apply vertical scrolling
-            .padding(top = 100.dp, bottom = 16.dp), // Added bottom padding for scrollable content
+            .verticalScroll(scrollState)
+            .padding(top = 100.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ){
-
         Image(
             painter = painterResource(id = R.drawable.logo),
             contentDescription = "Logo",
             modifier = Modifier.size(200.dp),
             contentScale = ContentScale.Fit
         )
-
         Spacer(modifier = Modifier.height(30.dp))
-
         Text(
             text = "CLARIN WATERWORKS SYSTEM",
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(modifier = Modifier.height(52.dp))
-
         Text(
             text = "Log in",
             fontSize = 43.sp,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(modifier = Modifier.height(16.dp))
-
         TextField(
             value = email,
             onValueChange = {email = it},
             label = {Text("Email Address")},
-            leadingIcon = { Icon(Icons.Rounded.AccountCircle, contentDescription = "")
-            },
+            leadingIcon = { Icon(Icons.Rounded.AccountCircle, contentDescription = "") },
             shape = RoundedCornerShape(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp, horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 20.dp),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent
@@ -116,9 +108,7 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
             singleLine = true,
             enabled = authState.value != AuthState.Loading
         )
-
         Spacer(modifier = Modifier.height(12.dp))
-
         TextField(value = password,
             onValueChange = {password = it},
             label = {Text("Password") },
@@ -128,14 +118,12 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
                 val image = if (passwordVisible)
                     painterResource(id = R.drawable.eye)
                 else painterResource(id = R.drawable.eye_close)
-
                 Icon(
                     painter = image,
                     contentDescription = "",
                     modifier = Modifier
                         .clickable { passwordVisible = !passwordVisible }
                         .size(24.dp),
-
                     )
             },
             shape = RoundedCornerShape(8.dp),
@@ -160,16 +148,14 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
         ){
             if (authState.value == AuthState.Loading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp), // Adjust size as needed
-                    color = Color.White // Or MaterialTheme.colorScheme.onPrimary
+                    modifier = Modifier.size(24.dp),
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
                 Text( text = "LOG IN", fontSize = 19.sp)
             }
         }
-
         Spacer(modifier = Modifier.height(12.dp))
-
         Text(
             text = "Forgot Password?",
             fontSize = 16.sp,
@@ -179,9 +165,5 @@ fun LoginScreen(navController: NavController, authViewModel: AuthViewModel){
                 }
             }
         )
-        // Spacer at the end of a scrollable column ensures content isn't flush with the bottom
-        // This is covered by the bottom padding on the Column modifier in this case.
-        // If you didn't have bottom padding on the Column, you might add:
-        // Spacer(modifier = Modifier.height(16.dp))
     }
 }

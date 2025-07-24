@@ -12,7 +12,6 @@ import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
-
 @AndroidEntryPoint
 @Suppress("DEPRECATION")
 class MainActivity : ComponentActivity() {

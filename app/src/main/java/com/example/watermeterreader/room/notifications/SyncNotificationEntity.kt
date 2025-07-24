@@ -15,7 +15,6 @@ data class SyncNotificationEntity(
     var isRead: Boolean
 )
 
-// Add extension functions to map between data class and entity
 fun SyncNotification.toEntity(): SyncNotificationEntity {
     return SyncNotificationEntity(
         id = this.id,

@@ -17,8 +17,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.watermeterreader.pages.About
-import com.example.watermeterreader.pages.HelpCenter
+import com.example.watermeterreader.legalandsupport.About
+import com.example.watermeterreader.legalandsupport.HelpCenter
+import com.example.watermeterreader.legalandsupport.PrivacyPolicy
+import com.example.watermeterreader.legalandsupport.TermsOfService
 import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
 import com.example.watermeterreader.pages.Notifications
@@ -27,7 +29,6 @@ import com.example.watermeterreader.utils.RequestBluetoothPermissions
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
-
 
 @Composable
 fun AppNavigation(
@@ -47,14 +48,13 @@ fun AppNavigation(
     val isLoading = authState == null || authState is AuthState.Loading
 
     if (isLoading) {
-        // You can show a ProgressBar or a dedicated SplashScreen here
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
     } else {
         val startDestination = when (authState) {
             is AuthState.Authenticated -> Routes.mainscreen
-            else -> Routes.welcome // Covers Unauthenticated, Error, or any other state
+            else -> Routes.welcome
         }
 
     NavHost(navController = navController, startDestination = startDestination) {
@@ -80,10 +80,10 @@ fun AppNavigation(
             Notifications(navController)
         }
         composable(Routes.termsofservice) {
-            Agreements().TermsofService(navController)
+            TermsOfService(navController)
         }
         composable(Routes.privacypolicy) {
-            Agreements().PrivacyPolicy(navController)
+            PrivacyPolicy(navController)
         }
         composable(Routes.forgotpassword) {
             ForgotPassword(navController)

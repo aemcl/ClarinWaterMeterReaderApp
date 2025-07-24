@@ -1,3 +1,5 @@
+@file:Suppress("KotlinConstantConditions")
+
 package com.example.watermeterreader
 
 import android.annotation.SuppressLint
@@ -89,24 +91,19 @@ fun Bill(
         Log.d("Bill", "Fetching reading for ID: $readingID")
         meterReadingViewModel.fetchReadingById(readingID)
 
-        // Retry fetching if initial attempt fails due to sync delay
         var retryCount = 0
         val maxRetries = 3
         while (retryCount < maxRetries && meterReading == null) {
-            delay(1000) // Wait 1 second before retrying
+            delay(1000)
             Log.d("Bill", "Retry $retryCount: Fetching reading for ID: $readingID")
             meterReadingViewModel.fetchReadingById(readingID)
             retryCount++
         }
-
-        // If still no reading after retries, show error
         if (meterReading == null) {
             errorMessage = "Reading not found for ID: $readingID after $maxRetries retries."
             isLoading = false
             return@LaunchedEffect
         }
-
-        // Fetch consumer using consumerAccountNumber from meterReading
         meterReading?.consumerAccountNumber?.let { accountNumber ->
             Log.d("Bill", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
@@ -145,9 +142,7 @@ fun Bill(
         when {
             isLoading -> {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
+                    modifier = Modifier.fillMaxSize().padding(paddingValues),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -155,9 +150,7 @@ fun Bill(
             }
             errorMessage != null -> {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
+                    modifier = Modifier.fillMaxSize().padding(paddingValues),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -189,7 +182,6 @@ fun Bill(
                     DetailItem("Service Address", consumer?.serviceAddress ?: "N/A")
                     DetailItem("Consumer Type", consumer?.consumerType ?: "N/A")
                     Spacer(modifier = Modifier.height(24.dp))
-
                     Text(
                         "B. METERING INFORMATION",
                         fontSize = 20.sp,
@@ -201,7 +193,6 @@ fun Bill(
                     DetailItem("Present Reading", meterReading?.presentReading?.toString() ?: "N/A")
                     DetailItem("Cubic Meter Used", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
                     Spacer(modifier = Modifier.height(24.dp))
-
                     Text(
                         "C. BILLING DETAILS",
                         fontSize = 20.sp,
@@ -214,12 +205,10 @@ fun Bill(
                     DetailItem("Basic Charge: ", meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A")
                     DetailItem("Meter Loan", consumer?.meterloan?.formatAsCurrency() ?: "N/A")
                     DetailItem("Other Charges", consumer?.otherCharges?.formatAsCurrency() ?: "N/A")
-
                     Spacer(modifier = Modifier.height(16.dp))
+
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -235,12 +224,9 @@ fun Bill(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = {
-                            showPrinterSelection = true
-                        },
+                        onClick = { showPrinterSelection = true },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = consumer != null && meterReading != null
                     ) {

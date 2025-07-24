@@ -20,7 +20,7 @@ class UserViewModel @Inject constructor(
     private var _userData = MutableStateFlow<UserData?>(null)
     var userData: StateFlow<UserData?> = _userData.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false) // Initialize with a default value
+    private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private var _errorState = MutableStateFlow<String?>(null)
@@ -31,14 +31,6 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    init {
-        userRepository.getCurrentUserEmail()?.let { email ->
-            fetchUserDataByEmail(email)
-            viewModelScope.launch {
-                userRepository.updateUserIdInFirestore() // Remove after running once
-            }
-        }
-    }
     fun fetchCurrentUserData(){
         val currentUserEmail = userRepository.getCurrentUserEmail()
         if (currentUserEmail != null) {
@@ -48,10 +40,6 @@ class UserViewModel @Inject constructor(
             _errorState.value = "User not authenticated"
             _userData.value = null
         }
-    }
-
-    fun refreshUserData() {
-        fetchCurrentUserData()
     }
 
     fun fetchUserDataByEmail(email: String) {
@@ -74,5 +62,9 @@ class UserViewModel @Inject constructor(
             )
             _isLoading.value = false
         }
+    }
+
+    fun refreshUserData() {
+        fetchCurrentUserData()
     }
 }

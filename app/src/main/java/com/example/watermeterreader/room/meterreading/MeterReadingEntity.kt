@@ -19,6 +19,7 @@ import java.util.UUID
         Index(value = ["isSynced"])
     ]
 )
+
 data class MeterReadingEntity(
     @PrimaryKey val readingID: String = "",
     val meterSerial: String,
@@ -38,7 +39,6 @@ data class MeterReadingEntity(
     val ratePerCubicMeter: Double
 )
 
-// Conversion functions
 fun MeterReadingEntity.toMeterReading(): MeterReading {
     return MeterReading(
         meterSerial = meterSerial,
@@ -106,7 +106,7 @@ fun MeterReadingEntity.toMeterReadingData(): MeterReadingData {
         cubicMeterUsed = cubicMeterUsed.toInt(),
         amount = amount,
         readingDate = Timestamp(Date(readingDate)),
-        readByUserId = "", // Adjust if user ID is stored
+        readByUserId = "",
         ratePerCubicMeter = ratePerCubicMeter.toDouble()
     )
 }

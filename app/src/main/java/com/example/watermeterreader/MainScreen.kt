@@ -1,14 +1,20 @@
+@file:Suppress("KotlinConstantConditions")
+
 package com.example.watermeterreader
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ElectricMeter
+import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -41,6 +47,7 @@ import androidx.navigation.NavController
 import com.example.watermeterreader.composable.FAB
 import com.example.watermeterreader.composable.FabConfig
 import com.example.watermeterreader.composable.TopBar
+import com.example.watermeterreader.model.NavItem
 import com.example.watermeterreader.pages.History
 import com.example.watermeterreader.pages.Home
 import com.example.watermeterreader.pages.Notifications
@@ -62,6 +69,13 @@ fun MainScreen(
     val unreadNotificationCount by meterReadingViewModel.unreadNotificationCount.collectAsState()
     val showClearReadingsConfirmationDialog = remember { mutableStateOf(false) }
     val showClearNotificationsConfirmationDialog = remember { mutableStateOf(false) }
+
+    val selectedIndexState = rememberSaveable { mutableIntStateOf(navController.currentBackStackEntry?.savedStateHandle?.get<Int>("selectedIndex") ?: 0) }
+    var selectedIndex by selectedIndexState
+    var showDropdownMenu by remember { mutableStateOf(false) }
+    val historySortOrder by meterReadingViewModel.historySortOrder.collectAsState()
+    val notificationsSortOrder by meterReadingViewModel.notificationsSortOrder.collectAsState()
+    val fabVisibleIndices = listOf(0, 1, 2)
 
     LaunchedEffect(authState.value) {
         when(authState.value){
@@ -155,18 +169,6 @@ fun MainScreen(
         )
     )
 
-    val selectedIndexState = rememberSaveable {
-        mutableIntStateOf(
-            navController.currentBackStackEntry?.savedStateHandle?.get<Int>("selectedIndex") ?: 0
-        )
-    }
-    var selectedIndex by selectedIndexState
-    var showDropdownMenu by remember { mutableStateOf(false) }
-
-    val historySortOrder by meterReadingViewModel.historySortOrder.collectAsState()
-    val notificationsSortOrder by meterReadingViewModel.notificationsSortOrder.collectAsState()
-
-    // Restore selectedIndex when popping back to MainScreen
     LaunchedEffect(navController) {
         navController.currentBackStackEntryFlow.collect { backStackEntry ->
             if (backStackEntry.destination.route == Routes.mainscreen) {
@@ -178,7 +180,6 @@ fun MainScreen(
         }
     }
 
-    val fabVisibleIndices = listOf(0, 1, 2)
     val fabConfig = if (selectedIndex in fabVisibleIndices) {
         FabConfig(
             icon = Icons.Outlined.ElectricMeter,
@@ -203,7 +204,7 @@ fun MainScreen(
                     }
                 },
                 onActionClick = {
-                    if (selectedIndex == 1 || selectedIndex == 2) { // History or Notifications
+                    if (selectedIndex == 1 || selectedIndex == 2) {
                         showDropdownMenu = true
                     }
                 },
@@ -224,8 +225,8 @@ fun MainScreen(
                                 if (currentSortOrder == SortOrder.LATEST_FIRST) "(Latest First)"
                                 else "(Oldest First)"
                             }"
-
                             DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null) },
                                 text = { Text(sortButtonText) },
                                 onClick = {
                                     if (selectedIndex == 1) {
@@ -237,6 +238,7 @@ fun MainScreen(
                             )
                             if (selectedIndex == 1) {
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                                     text = { Text("Clear All") },
                                     onClick = {
                                         showClearReadingsConfirmationDialog.value = true
@@ -245,6 +247,7 @@ fun MainScreen(
                                 )
                             } else if (selectedIndex == 2) {
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                                     text = { Text("Clear All") },
                                     onClick = {
                                         showClearNotificationsConfirmationDialog.value = true
@@ -252,11 +255,11 @@ fun MainScreen(
                                     }
                                 )
                             }
-                            if (selectedIndex == 2) { // Notifications-specific option
+                            if (selectedIndex == 2) {
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.MarkEmailRead, contentDescription = null) },
                                     text = { Text("Mark All as Read") },
                                     onClick = {
-                                        // Implement mark all as read logic
                                         meterReadingViewModel.markAllNotificationsAsRead()
                                         showDropdownMenu = false
                                     }
@@ -315,8 +318,8 @@ fun AppNavigationBar(
                         badge = {
                             if (navItem.badgeCount > 0) {
                                 Badge(
-                                    containerColor = Color.Red, // Customize badge color
-                                    contentColor = Color.White
+                                    containerColor = MaterialTheme.colorScheme.error, // Customize badge color
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
                                 ) {
                                     Text(text = navItem.badgeCount.toString())
                                 }

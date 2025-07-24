@@ -23,45 +23,36 @@ sealed class AuthState{
 sealed class PasswordResetState {
     object Idle : PasswordResetState()
     object Loading : PasswordResetState()
-    object EmailIntentSent : PasswordResetState() // Indicates the email app should have opened
+    object EmailIntentSent : PasswordResetState()
     data class Error(val message: String, val isNoEmailAppError: Boolean = false) : PasswordResetState()
 }
-
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
     private val userRepository: UserRepository
 ): ViewModel() {
-
     private val _authState = MutableLiveData<AuthState>()
     val authState : LiveData<AuthState> = _authState
-
     private val _passwordResetState = MutableLiveData<PasswordResetState>()
     val passwordResetState: LiveData<PasswordResetState> = _passwordResetState
 
     init {
         val currentUser = firebaseAuth.currentUser
         if (currentUser != null){
-            // User is already signed in (session persisted)
             _authState.value = AuthState.Authenticated(currentUser.email)
             Log.d("AuthViewModel", "User already authenticated. Email: ${currentUser.email}")
-            // Optionally fetch user data if needed immediately
             viewModelScope.launch {
                 currentUser.email?.let { userRepository.fetchUserDataByEmail(it) }
             }
         } else {
-            // No user is signed in
             _authState.value = AuthState.Unauthenticated
             Log.d("AuthViewModel", "User is unauthenticated on init.")
         }
-
-        // Auth state listener to react to subsequent changes (login, logout)
         firebaseAuth.addAuthStateListener { auth ->
             val firebaseUser = auth.currentUser
             if (firebaseUser != null) {
                 val currentAuthState = _authState.value
-                // Only update if the state actually changed to avoid redundant processing
                 if (currentAuthState !is AuthState.Authenticated || currentAuthState.email != firebaseUser.email) {
                     _authState.value = AuthState.Authenticated(firebaseUser.email)
                     Log.d("AuthViewModel", "Auth state listener: User authenticated. Email: ${firebaseUser.email}")
@@ -72,7 +63,7 @@ class AuthViewModel @Inject constructor(
             } else {
                 if (_authState.value !is AuthState.Unauthenticated) {
                     _authState.value = AuthState.Unauthenticated
-                    userRepository.clearUserData() // Clear any cached user data on logout
+                    userRepository.clearUserData()
                     Log.d("AuthViewModel", "Auth state listener: User unauthenticated.")
                 }
             }
@@ -108,6 +99,10 @@ class AuthViewModel @Inject constructor(
             }
     }
 
+    fun signOut(){
+        firebaseAuth.signOut()
+    }
+
     fun requestPasswordReset(userEmail: String, context: Context) {
         if (userEmail.isBlank()) {
             _passwordResetState.value = PasswordResetState.Error("Please enter your email address.")
@@ -122,7 +117,6 @@ class AuthViewModel @Inject constructor(
             } else {
                 val exception = result.exceptionOrNull()
                 val errorMessage = exception?.message ?: "Failed to send password reset request."
-                // Check for the specific "No email app found" message from your UserRepository
                 if (errorMessage.contains("No email app found")) {
                     _passwordResetState.value = PasswordResetState.Error(errorMessage, isNoEmailAppError = true)
                 } else {
@@ -135,9 +129,5 @@ class AuthViewModel @Inject constructor(
 
     fun clearPasswordResetState() {
         _passwordResetState.value = PasswordResetState.Idle
-    }
-
-    fun signOut(){
-        firebaseAuth.signOut()
     }
 }

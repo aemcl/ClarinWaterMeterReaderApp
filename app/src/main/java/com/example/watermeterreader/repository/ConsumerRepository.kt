@@ -89,40 +89,6 @@ class ConsumerRepository @Inject constructor(
         }
     }
 
-    suspend fun getConsumerByAccountNumber(accountNumber: String): Result<Consumer> {
-        return try {
-            // Try Firestore first if online
-            if (NetworkUtils.isNetworkAvailable(context)) {
-                Log.d("ConsumerRepository", "Fetching consumer $accountNumber from Firestore")
-                val snapshot = consumersCollection
-                    .whereEqualTo("consumerAccountNumber", accountNumber)
-                    .limit(1)
-                    .get()
-                    .await()
-                val consumer = snapshot.documents.firstOrNull()?.toObject(Consumer::class.java)
-                if (consumer != null) {
-                    withContext(NonCancellable) {
-                        consumerDao.insert(consumer.toEntity())
-                    }
-                    Log.d("ConsumerRepository", "Found consumer in Firestore: ${consumer.consumerName}")
-                    return Result.success(consumer)
-                }
-            }
-
-            // Fallback to local database
-            val localConsumer = consumerDao.getConsumerByAccountNumber(accountNumber)
-            if (localConsumer != null) {
-                Log.d("ConsumerRepository", "Found consumer locally for account number: $accountNumber")
-                return Result.success(localConsumer.toConsumer())
-            }
-
-            Result.failure(Exception("Consumer not found for account number: $accountNumber"))
-        } catch (e: Exception) {
-            Log.e("ConsumerRepository", "Error fetching consumer by account number", e)
-            Result.failure(e)
-        }
-    }
-
     suspend fun searchConsumersByQuery(query: String, userAreaOffice: String): Result<List<Consumer>> {
         if (userAreaOffice.isBlank()) {
             Log.w("ConsumerRepository", "User area office is blank for suggestions, returning empty.")
@@ -174,7 +140,41 @@ class ConsumerRepository @Inject constructor(
             Result.success(emptyList()) // Return empty list instead of failing
         }
     }
-    // ConsumerRepository.kt
+
+    suspend fun getConsumerByAccountNumber(accountNumber: String): Result<Consumer> {
+        return try {
+            // Try Firestore first if online
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                Log.d("ConsumerRepository", "Fetching consumer $accountNumber from Firestore")
+                val snapshot = consumersCollection
+                    .whereEqualTo("consumerAccountNumber", accountNumber)
+                    .limit(1)
+                    .get()
+                    .await()
+                val consumer = snapshot.documents.firstOrNull()?.toObject(Consumer::class.java)
+                if (consumer != null) {
+                    withContext(NonCancellable) {
+                        consumerDao.insert(consumer.toEntity())
+                    }
+                    Log.d("ConsumerRepository", "Found consumer in Firestore: ${consumer.consumerName}")
+                    return Result.success(consumer)
+                }
+            }
+
+            // Fallback to local database
+            val localConsumer = consumerDao.getConsumerByAccountNumber(accountNumber)
+            if (localConsumer != null) {
+                Log.d("ConsumerRepository", "Found consumer locally for account number: $accountNumber")
+                return Result.success(localConsumer.toConsumer())
+            }
+
+            Result.failure(Exception("Consumer not found for account number: $accountNumber"))
+        } catch (e: Exception) {
+            Log.e("ConsumerRepository", "Error fetching consumer by account number", e)
+            Result.failure(e)
+        }
+    }
+
     suspend fun fetchAllConsumers(userAreaOffice: String? = null): Result<List<Consumer>> {
         return try {
             if (NetworkUtils.isNetworkAvailable(context)) {

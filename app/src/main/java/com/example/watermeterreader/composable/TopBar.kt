@@ -38,7 +38,7 @@ fun TopBar(
                 text = pageTitle,
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 40.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.ExtraBold
             )
         },

@@ -22,7 +22,7 @@ data class ConsumerEntity(
     val serviceAddress: String,
     val consumerType: String,
     val lastRecordedReading: Int,
-    val lastReadingDate: Long, // Store as timestamp
+    val lastReadingDate: Long,
     val meterloan: Double,
     val otherCharges: Double
 )

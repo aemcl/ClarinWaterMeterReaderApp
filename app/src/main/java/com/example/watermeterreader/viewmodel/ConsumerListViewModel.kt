@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.UserData
 import com.example.watermeterreader.model.WaterMeterDetailsData
-import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.UserRepository
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
@@ -24,9 +23,7 @@ class ConsumerListViewModel @Inject constructor(
     private val db: FirebaseFirestore,
     private val userRepository: UserRepository
 ) : ViewModel() {
-
     private val _consumerList = MutableStateFlow<List<Consumer>>(emptyList())
-    val consumerList: StateFlow<List<Consumer>> = _consumerList.asStateFlow()
 
     private val _unreadConsumers = MutableStateFlow<List<Consumer>>(emptyList())
     val unreadConsumers: StateFlow<List<Consumer>> = _unreadConsumers.asStateFlow()
@@ -47,6 +44,48 @@ class ConsumerListViewModel @Inject constructor(
 
     init {
         observeCurrentUserAndFetchConsumers()
+    }
+
+    suspend fun getLatestReadingIdForConsumer(
+        consumerAccountNumber: String,
+        billingPeriodFrom: Timestamp,
+        billingPeriodTo: Timestamp
+    ): String? {
+        return try {
+            val readingsSnapshot = db.collection("meterReadings")
+                .whereEqualTo("consumerAccountNumber", consumerAccountNumber)
+                .whereGreaterThanOrEqualTo("readingDate", billingPeriodFrom)
+                .whereLessThanOrEqualTo("readingDate", billingPeriodTo)
+                .orderBy("readingDate", Query.Direction.DESCENDING)
+                .limit(1)
+                .get()
+                .await()
+            readingsSnapshot.documents.firstOrNull()?.id
+        } catch (e: Exception) {
+            Log.e("ConsumerListViewModel", "Error fetching latest reading ID for $consumerAccountNumber", e)
+            null
+        }
+    }
+
+    fun fetchConsumers(meterReaderAreaOffice: String) {
+        _isLoading.value = true
+        viewModelScope.launch {
+            try {
+                val consumerSnapshot = db.collection("consumers")
+                    .whereEqualTo("serviceAddress", meterReaderAreaOffice)
+                    .get()
+                    .await()
+                val consumersInAreaOffice = consumerSnapshot.toObjects(Consumer::class.java)
+                Log.d("ConsumerListViewModel", "Fetched ${consumersInAreaOffice.size} total consumers.")
+                _consumerList.value = consumersInAreaOffice
+                updateFilteredLists(consumersInAreaOffice, meterReaderAreaOffice)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Failed to fetch consumers"
+                clearConsumerLists()
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 
     private fun observeCurrentUserAndFetchConsumers() {
@@ -82,38 +121,6 @@ class ConsumerListViewModel @Inject constructor(
         }
     }
 
-    fun refreshConsumers() {
-        observeCurrentUserAndFetchConsumers()
-    }
-
-    private fun clearConsumerLists() {
-        _consumerList.value = emptyList()
-        _unreadConsumers.value = emptyList()
-        _readConsumers.value = emptyList()
-        _penaltyConsumers.value = emptyList()
-    }
-
-    fun fetchConsumers(meterReaderAreaOffice: String) {
-        _isLoading.value = true
-        viewModelScope.launch {
-            try {
-                val consumerSnapshot = db.collection("consumers")
-                    .whereEqualTo("serviceAddress", meterReaderAreaOffice)
-                    .get()
-                    .await()
-                val consumersInAreaOffice = consumerSnapshot.toObjects(Consumer::class.java)
-                Log.d("ConsumerListViewModel", "Fetched ${consumersInAreaOffice.size} total consumers.")
-                _consumerList.value = consumersInAreaOffice
-                updateFilteredLists(consumersInAreaOffice, meterReaderAreaOffice)
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Failed to fetch consumers"
-                clearConsumerLists()
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-
     private suspend fun updateFilteredLists(allConsumersInArea: List<Consumer>, meterReaderAreaOffice: String) {
         val waterMeterDetailsSnapshot = db.collection("waterMeterDetails")
             .document("VGidpT3dQEvPJmOw3U5n")
@@ -128,8 +135,6 @@ class ConsumerListViewModel @Inject constructor(
 
         val billingPeriodFrom = waterMeterDetails.billingPeriodFrom
         val billingPeriodTo = waterMeterDetails.billingPeriodTo
-        Log.d("ConsumerListViewModel", "Billing Period - From: ${billingPeriodFrom.toDate()}, To: ${billingPeriodTo.toDate()}")
-
         val unread = mutableListOf<Consumer>()
         val read = mutableListOf<Consumer>()
         val penalty = mutableListOf<Consumer>()
@@ -162,24 +167,14 @@ class ConsumerListViewModel @Inject constructor(
         Log.d("ConsumerListViewModel", "Updated lists - Unread: ${unread.size}, Read: ${read.size}, Penalty: ${penalty.size}")
     }
 
-    suspend fun getLatestReadingIdForConsumer(
-        consumerAccountNumber: String,
-        billingPeriodFrom: Timestamp,
-        billingPeriodTo: Timestamp
-    ): String? {
-        return try {
-            val readingsSnapshot = db.collection("meterReadings")
-                .whereEqualTo("consumerAccountNumber", consumerAccountNumber)
-                .whereGreaterThanOrEqualTo("readingDate", billingPeriodFrom)
-                .whereLessThanOrEqualTo("readingDate", billingPeriodTo)
-                .orderBy("readingDate", Query.Direction.DESCENDING)
-                .limit(1)
-                .get()
-                .await()
-            readingsSnapshot.documents.firstOrNull()?.id
-        } catch (e: Exception) {
-            Log.e("ConsumerListViewModel", "Error fetching latest reading ID for $consumerAccountNumber", e)
-            null
-        }
+    fun refreshConsumers() {
+        observeCurrentUserAndFetchConsumers()
+    }
+
+    private fun clearConsumerLists() {
+        _consumerList.value = emptyList()
+        _unreadConsumers.value = emptyList()
+        _readConsumers.value = emptyList()
+        _penaltyConsumers.value = emptyList()
     }
 }

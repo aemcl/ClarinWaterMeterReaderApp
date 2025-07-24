@@ -16,10 +16,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.inject.Inject
 
-
 @HiltAndroidApp
 class WaterMeterReaderApp : Application(), Configuration.Provider {
-
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
@@ -31,14 +29,11 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        // Pre-fetch data when online
         CoroutineScope(Dispatchers.IO).launch {
             if (NetworkUtils.isNetworkAvailable(this@WaterMeterReaderApp)) {
-                // Fetch and cache all consumers
                 consumerRepository.searchConsumersByQuery("", "default_area_office").onSuccess { consumers ->
                     consumers.forEach { consumerRepository.consumerDao.insert(it.toEntity()) }
                 }
-                // Fetch and cache all readings
                 meterReadingRepository.getAllReadings().onSuccess { readings ->
                     readings.forEach { reading ->
                         val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerAccountNumber).getOrNull()

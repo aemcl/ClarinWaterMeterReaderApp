@@ -27,7 +27,6 @@ fun Profile(
     userViewModel: UserViewModel = hiltViewModel(),
     authViewModel: AuthViewModel = hiltViewModel()
 ){
-
     val userData by userViewModel.userData.collectAsState()
     val authState by authViewModel.authState.observeAsState()
     val isLoading by userViewModel.isLoading.collectAsStateWithLifecycle()
@@ -35,6 +34,7 @@ fun Profile(
     LaunchedEffect(Unit){
         userViewModel.fetchCurrentUserData()
     }
+
     SettingsProfileLayout(
         navController = navController,
         profileImageRes = R.drawable.user
@@ -44,20 +44,18 @@ fun Profile(
         if (isLoading || authState is AuthState.Loading) {
             CircularProgressIndicator()
         } else {
-            // Check if the authState is Authenticated and then access its email property
             val currentAuthState = authState
             if (currentAuthState is AuthState.Authenticated) {
                 currentAuthState.email?.let { email ->
                     InputField(
                         label = "Email",
-                        status = true, // Assuming true means read-only
+                        status = true,
                         value = email,
                         textColor = MaterialTheme.colorScheme.onSurface,
-                        onValueChange = { /* Email is usually not changed here */ }
+                        onValueChange = { }
                     )
                 }
             } else if (currentAuthState is AuthState.Error) {
-                // Optionally display an error message from authState.message
                 Text("Error: ${currentAuthState.message}", color = MaterialTheme.colorScheme.error)
             }
             userData?.name?.let {
@@ -97,6 +95,5 @@ fun Profile(
                 )
             }
         }
-
     }
 }

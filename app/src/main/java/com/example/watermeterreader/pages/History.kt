@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,41 +50,25 @@ fun History(
     val userData by userViewModel.userData.collectAsStateWithLifecycle()
     val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
     val syncMessage by meterReadingViewModel.syncMessage.collectAsStateWithLifecycle()
-
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-
-    val onRefresh = {
-        meterReadingViewModel.refreshMeterReadings()
-    }
+    val onRefresh = { meterReadingViewModel.refreshMeterReadings() }
 
     LaunchedEffect(userData?.userID) {
         Log.d("HistoryScreen", "User changed or userData updated. Refreshing history.")
         meterReadingViewModel.refreshMeterReadings()
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopBar(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                pageTitle = "History",
-                actionIcon = null,
-                actionTitle = "",
-                onNavigationClick = {
-                    navController.popBackStack()
-                },
-                onActionClick = {},
-                navController = navController,
-                topbarColor = MaterialTheme.colorScheme.background
-            )
-        }
-    ) { paddingValues ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 100.dp, bottom = 72.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
-            modifier = Modifier.padding(paddingValues)
+            modifier = Modifier.padding()
         ) {
-            // Show sync error message if present
             if (syncMessage != null && !isRefreshing) {
                 Box(
                     modifier = Modifier
@@ -99,7 +84,6 @@ fun History(
                     )
                 }
             }
-            // Handle empty state
             if (meterReadings.isEmpty() && !isRefreshing) {
                 Box(
                     modifier = Modifier

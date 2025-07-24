@@ -3,7 +3,9 @@ package com.example.watermeterreader.pages
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,10 +36,11 @@ fun Notifications(
     meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
 ) {
     val notifications by meterReadingViewModel.syncNotifications.collectAsState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 100.dp),
+            .padding(top = 100.dp, bottom = 72.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (notifications.isEmpty()) {
@@ -49,7 +52,7 @@ fun Notifications(
                 verticalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    imageVector = Icons.Filled.NotificationsActive, // Or any other suitable icon
+                    imageVector = Icons.Filled.NotificationsActive,
                     contentDescription = "No notifications",
                     modifier = Modifier
                         .padding(bottom = 8.dp)
@@ -73,9 +76,9 @@ fun Notifications(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp) // Spacing between cards
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(notifications, key = { it.id }) { notification -> // Use unique key
+                items(notifications, key = { it.id }) { notification ->
                     val icon: ImageVector = if (notification.isSuccess) {
                         Icons.Filled.Check
                     } else {
@@ -84,11 +87,11 @@ fun Notifications(
                     ListCard(
                         label = notification.title,
                         secondText = notification.message,
-                        thirdText = notification.formattedTimestamp, // Use formatted timestamp
+                        thirdText = notification.formattedTimestamp,
                         icon = icon,
                         image = null,
-                        uniqueReadingRoute = "", // Not applicable for sync notifications
-                        isClickable = false, // Sync notifications are typically not clickable
+                        uniqueReadingRoute = "",
+                        isClickable = false,
                         navController = navController
                     )
                 }

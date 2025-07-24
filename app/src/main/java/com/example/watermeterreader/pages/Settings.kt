@@ -1,10 +1,8 @@
 package com.example.watermeterreader.pages
 
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -24,7 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,18 +33,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.example.watermeterreader.composable.OptionItem
 import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
+import com.example.watermeterreader.composable.OptionItem
 import com.example.watermeterreader.composable.SettingsProfileLayout
-import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
@@ -65,11 +58,9 @@ fun Settings(
     val authState = authViewModel.authState.observeAsState()
     val userData by userViewModel.userData.collectAsState()
 
-    // States from MeterReadingViewModel for sync status
     val isSyncing by meterReadingViewModel.isSyncing.collectAsState()
     val syncMessage by meterReadingViewModel.syncMessage.collectAsState()
 
-    val context = LocalContext.current // For showing Toast messages (alternative to Snackbar)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -83,15 +74,14 @@ fun Settings(
         }
     }
 
-    // Show Snackbar when syncMessage is not null
     LaunchedEffect(syncMessage) {
         syncMessage?.let { message ->
             scope.launch {
                 snackbarHostState.showSnackbar(
                     message = message,
-                    duration = androidx.compose.material3.SnackbarDuration.Short // Or Long
+                    duration = androidx.compose.material3.SnackbarDuration.Short
                 )
-                meterReadingViewModel.clearSyncMessage() // Clear message after showing
+                meterReadingViewModel.clearSyncMessage()
             }
         }
     }
@@ -112,14 +102,13 @@ fun Settings(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-
             Button(
                 onClick = {
-                    if (!isSyncing){ //prevent multiple clicks while syncing
-                        meterReadingViewModel.uploadPendingReadings()
+                    if (!isSyncing){
+                        meterReadingViewModel.syncReadingsFromSettingsButton()
                     }
                 },
-                enabled = !isSyncing, //disable button while syncing
+                enabled = !isSyncing,
                 modifier = Modifier.padding(top = 16.dp, bottom = 35.dp)
             ) {
                 if (isSyncing) {
@@ -140,9 +129,7 @@ fun Settings(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = {
-                        authViewModel.signOut()
-                    })
+                    .clickable(onClick = { authViewModel.signOut() })
                     .padding(top = 5.dp)
                     .padding(vertical = 5.dp, horizontal = 25.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -173,84 +160,3 @@ fun Settings(
          )
     }
 }
-
-@Composable
-fun HelpCenter(navController: NavController){
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopBar(
-                icon =  Icons.AutoMirrored.Filled.ArrowBack,
-                pageTitle = "Help Center",
-                actionIcon = null,
-                actionTitle = "",
-                onNavigationClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        }
-                    }
-                },
-                onActionClick = {},
-                navController = navController,
-                topbarColor = MaterialTheme.colorScheme.background
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            //Content here
-            Text(
-                text = "",
-                fontSize = 44.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 25.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun About(navController: NavController){
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopBar(
-                icon =  Icons.AutoMirrored.Filled.ArrowBack,
-                pageTitle = "About",
-                actionIcon = null,
-                actionTitle = "",
-                onNavigationClick = {
-                        navController.popBackStack()
-                },
-                onActionClick = {},
-                navController = navController,
-                topbarColor = MaterialTheme.colorScheme.background
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            //Content here
-            Text(
-                text = "",
-                fontSize = 44.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 25.dp)
-            )
-        }
-    }
-}
-

@@ -44,13 +44,13 @@ import androidx.navigation.NavController
 import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.PasswordResetState
+import androidx.core.net.toUri
 
 @Composable
 fun ForgotPassword(
     navController: NavController,
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
-
     var userEmail by remember { mutableStateOf("") }
     val context = LocalContext.current
     val passwordResetState by authViewModel.passwordResetState.observeAsState()
@@ -67,11 +67,10 @@ fun ForgotPassword(
             }
             is PasswordResetState.Error -> {
                 if (state.isNoEmailAppError) {
-                    showNoEmailAppDialog = true // Show the custom dialog
+                    showNoEmailAppDialog = true
                 } else {
                     Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
                 }
-                // Don't clear state immediately if dialog is shown, clear it when dialog is dismissed
                 if (!state.isNoEmailAppError) {
                     authViewModel.clearPasswordResetState()
                 }
@@ -84,7 +83,7 @@ fun ForgotPassword(
         AlertDialog(
             onDismissRequest = {
                 showNoEmailAppDialog = false
-                authViewModel.clearPasswordResetState() // Clear state when dialog is dismissed
+                authViewModel.clearPasswordResetState()
             },
             title = { Text("Email App Required") },
             text = { Text("No email application was found on your device. Please install an email app (like Gmail) from the Play Store to send the password reset request.") },
@@ -92,15 +91,12 @@ fun ForgotPassword(
                 TextButton(onClick = {
                     showNoEmailAppDialog = false
                     authViewModel.clearPasswordResetState()
-                    // Optionally, try to open the Play Store.
-                    // This is a general Play Store link, not specific to Gmail.
                     try {
-                        val playStoreIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.gm"))
+                        val playStoreIntent = Intent(Intent.ACTION_VIEW, "market://details?id=com.google.android.gm".toUri())
                         if (playStoreIntent.resolveActivity(context.packageManager) != null) {
                             context.startActivity(playStoreIntent)
                         } else {
-                            // Fallback if even Play Store can't be opened directly to Gmail, open generic Play Store
-                            val genericPlayStoreIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps"))
+                            val genericPlayStoreIntent = Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps".toUri())
                             if (genericPlayStoreIntent.resolveActivity(context.packageManager) != null) {
                                 context.startActivity(genericPlayStoreIntent)
                             } else {
@@ -135,7 +131,7 @@ fun ForgotPassword(
                 actionTitle = "",
                 onNavigationClick = {
                     navController.popBackStack()
-                    authViewModel.clearPasswordResetState() // Clear state when navigating back
+                    authViewModel.clearPasswordResetState()
                 },
                 onActionClick = {},
                 navController = navController,
@@ -147,19 +143,17 @@ fun ForgotPassword(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp), // Add horizontal padding
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Forgot Password?",
-                fontSize = 38.sp, // Adjusted size
+                fontSize = 38.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 25.dp)
             )
-
             Spacer(modifier = Modifier.height(20.dp))
-
             Text(
                 text = "Enter the email address associated with your account. We'll help you request a password reset from the administrator.",
                 fontSize = 15.sp,
@@ -170,23 +164,19 @@ fun ForgotPassword(
             )
             Spacer(modifier = Modifier.height(30.dp))
 
-            OutlinedTextField( // Using OutlinedTextField for better UX
+            OutlinedTextField(
                 value = userEmail,
                 onValueChange = { userEmail = it },
                 label = { Text("Your Email Address") },
                 leadingIcon = { Icon(Icons.Filled.Email, contentDescription = "Email Icon") },
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = KeyboardType.Email
                 )
             )
-
             Spacer(modifier = Modifier.height(30.dp))
-
             Button(
                 onClick = {
                     if (!showNoEmailAppDialog) {
@@ -196,7 +186,7 @@ fun ForgotPassword(
                 enabled = passwordResetState != PasswordResetState.Loading && !showNoEmailAppDialog,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp) // Adjusted height
+                    .height(56.dp)
                     .padding(vertical = 4.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -208,7 +198,7 @@ fun ForgotPassword(
                 } else {
                     Text(
                         text = "Send Request",
-                        fontSize = 18.sp // Adjusted size
+                        fontSize = 18.sp
                     )
                 }
             }

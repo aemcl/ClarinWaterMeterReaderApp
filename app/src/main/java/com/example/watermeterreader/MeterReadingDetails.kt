@@ -1,3 +1,5 @@
+@file:Suppress("KotlinConstantConditions")
+
 package com.example.watermeterreader
 
 import android.annotation.SuppressLint
@@ -49,13 +51,12 @@ import com.example.watermeterreader.utils.PrinterSelectionScreen
 import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
-import com.example.watermeterreader.viewmodel.SaveReadingStatus
 import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Locale
+
 @SuppressLint("DefaultLocale")
 @Composable
 fun MeterReadingDetails(
@@ -78,7 +79,6 @@ fun MeterReadingDetails(
     var showPrintDialog by remember { mutableStateOf(false) }
     var printStatusMessage by remember { mutableStateOf("") }
     var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) }
-
     val context = LocalContext.current
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
@@ -92,24 +92,19 @@ fun MeterReadingDetails(
         Log.d("MeterReadingDetails", "Fetching reading for ID: $readingID")
         meterReadingViewModel.fetchReadingById(readingID)
 
-        // Retry fetching if initial attempt fails due to sync delay
         var retryCount = 0
         val maxRetries = 3
         while (retryCount < maxRetries && meterReading == null) {
-            delay(1000) // Wait 1 second before retrying
+            delay(1000)
             Log.d("MeterReadingDetails", "Retry $retryCount: Fetching reading for ID: $readingID")
             meterReadingViewModel.fetchReadingById(readingID)
             retryCount++
         }
-
-        // If still no reading after retries, show error
         if (meterReading == null) {
             errorMessage = "Reading not found for ID: $readingID after $maxRetries retries."
             isLoading = false
             return@LaunchedEffect
         }
-
-        // Fetch consumer only if meterReading is available
         meterReading?.consumerAccountNumber?.let { accountNumber ->
             Log.d("MeterReadingDetails", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
@@ -187,40 +182,18 @@ fun MeterReadingDetails(
                     DetailItem("Consumer Name:", consumer?.consumerName ?: "N/A")
                     DetailItem("Service Address:", consumer?.serviceAddress ?: "N/A")
                     DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A")
-                    DetailItem(
-                        "Billing Period",
-                        waterMeterDetails?.let {
+                    DetailItem("Billing Period", waterMeterDetails?.let {
                             "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
                                     "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
-                        } ?: "N/A"
-                    )
+                        } ?: "N/A")
                     Spacer(modifier = Modifier.height(8.dp))
                     DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")
-                    DetailItem(
-                        "Other Charges:",
-                        "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}"
-                    )
-                    DetailItem(
-                        "Previous Reading:",
-                        meterReading?.previousReading?.toString() ?: "N/A"
-                    )
-                    DetailItem(
-                        "Present Reading:",
-                        meterReading?.presentReading?.toString() ?: "N/A"
-                    )
-                    DetailItem(
-                        "Cubic Meter Used:",
-                        meterReading?.cubicMeterUsed?.toString() ?: "N/A"
-                    )
-                    DetailItem(
-                        "Rate Applied (₱/m³):",
-                        "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}"
-                    )
-                    DetailItem(
-                        "Reading Date:",
-                        meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A"
-                    )
-
+                    DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}")
+                    DetailItem("Previous Reading:", meterReading?.previousReading?.toString() ?: "N/A")
+                    DetailItem("Present Reading:", meterReading?.presentReading?.toString() ?: "N/A")
+                    DetailItem("Cubic Meter Used:", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
+                    DetailItem("Rate Applied (₱/m³):", "₱${String.format("%.2f", meterReading?.ratePerCubicMeter ?: 0.0)}")
+                    DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Row(
@@ -256,9 +229,7 @@ fun MeterReadingDetails(
                             Text("See Bill", fontSize = 20.sp)
                         }
                         Button(
-                            onClick = {
-                                showPrinterSelection = true
-                            },
+                            onClick = { showPrinterSelection = true },
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                             enabled = consumer != null && meterReading != null
                         ) {

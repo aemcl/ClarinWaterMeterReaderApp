@@ -79,7 +79,6 @@ fun Home(
             consumerListViewModel.refreshConsumers()
         }
     }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -146,7 +145,6 @@ fun Home(
                                 .padding(vertical = 14.dp)
                         )
                         BillingPeriod(waterMeterDetailsViewModel)
-
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(2),
                             contentPadding = PaddingValues(15.dp),
@@ -163,7 +161,6 @@ fun Home(
                                         progress = 100f - readProgress,
                                         cardColor = MaterialTheme.colorScheme.primaryContainer,
                                         cardRoute = Routes.unreadList,
-                                        bottomAdditionaltext = 0.dp,
                                         navController = navController
                                     )
                                     1 -> InnerCard(
@@ -173,7 +170,6 @@ fun Home(
                                         progress = readProgress,
                                         textColor = MaterialTheme.colorScheme.secondary,
                                         cardRoute = Routes.readList,
-                                        bottomAdditionaltext = 0.dp,
                                         navController = navController
                                     )
                                     2 -> InnerCard(
@@ -187,7 +183,6 @@ fun Home(
                                     )
                                     3 -> InnerCard(
                                         title = currentUserData?.areaOffice ?: "Unassigned",
-                                        titleFontsize = 50.sp,
                                         content = "Clarin, Bohol",
                                         additionalText = "Area Office",
                                         progress = null,

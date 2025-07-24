@@ -45,6 +45,7 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
             }
         }
     }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -52,16 +53,13 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
             .padding(top = 100.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         Image(
             painter = painterResource(id = R.drawable.logo),
             contentDescription = "Logo",
             modifier = Modifier.size(315.dp),
             contentScale = ContentScale.Fit
         )
-
         Spacer(modifier = Modifier.height(22.dp))
-
         Text(
             text = "CLARIN WATERWORKS SYSTEM",
             fontSize = 24.sp,
@@ -70,7 +68,6 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
-
         Text(
             text = "Tagline",
             fontSize = 20.sp,
@@ -79,7 +76,6 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         Spacer(modifier = Modifier.height(250.dp))
-
         Button(
             onClick = {
                 navController.navigate(Routes.login) {
@@ -98,7 +94,6 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
-
         HypertextLink(navController)
     }
 }
@@ -106,23 +101,30 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
 
 @Composable
 fun HypertextLink(navController: NavController){
-    Column(horizontalAlignment = Alignment.CenterHorizontally)
-    {
-        Text(text = "By clicking Continue, you agree to our", textAlign = TextAlign.Center)
-    Row(horizontalArrangement = Arrangement.Center)
-    {
-        Text(text = " Terms of Service ",
-            color = Color(0xff0BAD4A),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.clickable{ navController.navigate(Routes.termsofservice)
-            })
-        Text(text = "and ", textAlign = TextAlign.Center)
-        Text(text = "Privacy Policy ",
-            color = Color(0xff0BAD4A),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.clickable{ navController.navigate(Routes.privacypolicy)
-            })
-    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "By clicking Continue, you agree to our",
+            textAlign = TextAlign.Center
+        )
+        Row(
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = " Terms of Service ",
+                color = Color(0xff0BAD4A),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clickable{ navController.navigate(Routes.termsofservice)}
+            )
+            Text(text = "and ", textAlign = TextAlign.Center)
+            Text(
+                text = "Privacy Policy ",
+                color = Color(0xff0BAD4A),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clickable{ navController.navigate(Routes.privacypolicy)}
+            )
+        }
     }
 }
 

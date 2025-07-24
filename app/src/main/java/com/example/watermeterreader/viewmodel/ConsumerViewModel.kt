@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.repository.ConsumerRepository
-import com.example.watermeterreader.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,17 +13,14 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ConsumerViewModel @Inject constructor(
-    private val consumerRepository: ConsumerRepository,
-//    private val userRepository: UserRepository
+    private val consumerRepository: ConsumerRepository
 ) : ViewModel() {
-
     private val _consumer = MutableStateFlow<Consumer?>(null)
     var consumer = _consumer.asStateFlow()
 
     private val _consumerSuggestions = MutableStateFlow<List<Consumer>>(emptyList())
     val consumerSuggestions = _consumerSuggestions.asStateFlow()
 
-    // Search for consumer by name or meter serial number
     fun searchConsumer(query: String,userAreaOffice: String, onResult: (Boolean) -> Unit) {
         if (query.isBlank()) {
             _consumer.value = null
@@ -34,7 +30,7 @@ class ConsumerViewModel @Inject constructor(
         if (userAreaOffice.isBlank()) {
             Log.w("ConsumerViewModel", "User area office is blank. Cannot perform search.")
             _consumer.value = null
-            onResult(false) // Indicate failure or that search wasn't performed
+            onResult(false)
             return
         }
         viewModelScope.launch {
@@ -53,7 +49,6 @@ class ConsumerViewModel @Inject constructor(
         }
     }
 
-    // Search for consumer by account number
     fun searchConsumerByAccountNumber(accountNumber: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             val result = consumerRepository.getConsumerByAccountNumber(accountNumber)
@@ -82,7 +77,6 @@ class ConsumerViewModel @Inject constructor(
                 _consumerSuggestions.value = emptyList()
                 return@launch
             }
-            // Pass userAreaOffice to the repository
             val result = consumerRepository.searchConsumersByQuery(query, userAreaOffice)
             result.fold(
                 onSuccess = { consumers ->
@@ -97,13 +91,11 @@ class ConsumerViewModel @Inject constructor(
         }
     }
 
-    // Select a consumer from suggestions
     fun selectConsumer(consumer: Consumer) {
         _consumer.value = consumer
-        _consumerSuggestions.value = emptyList() // Clear suggestions after selection
+        _consumerSuggestions.value = emptyList()
     }
 
-    // Reset consumer data
     fun resetConsumer() {
         _consumer.value = null
         _consumerSuggestions.value = emptyList()

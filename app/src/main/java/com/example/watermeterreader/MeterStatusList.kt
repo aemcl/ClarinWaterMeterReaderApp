@@ -47,9 +47,7 @@ fun UnreadMeter(
                 pageTitle = "Unread Meter",
                 actionIcon = null,
                 actionTitle = "",
-                onNavigationClick = {
-                    navController.popBackStack()
-                },
+                onNavigationClick = { navController.popBackStack() },
                 onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
@@ -113,7 +111,7 @@ fun UnreadMeter(
                             thirdText = consumer.consumerAccountNumber,
                             image = R.drawable.logo,
                             icon = null,
-                            uniqueReadingRoute = "${Routes.meterreading}",
+                            uniqueReadingRoute = Routes.meterreading,
                             navController = navController
                         )
                     }
@@ -215,7 +213,7 @@ fun ReadMeter(
                                     "No meter reading available for ${consumer.consumerName}",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                "${Routes.meterreading}"
+                                Routes.meterreading
                             },
                             navController = navController
                         )
@@ -309,7 +307,7 @@ fun PenaltyMeter(
                             image = R.drawable.logo,
                             icon = null,
                             uniqueReadingRoute = consumer.readingID?.let { "${Routes.readingdetails}/$it" }
-                                ?: "${Routes.meterreading}",
+                                ?: Routes.meterreading,
                             navController = navController
                         )
                     }

@@ -1,14 +1,8 @@
 package com.example.watermeterreader.viewmodel
 
-import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
@@ -17,35 +11,28 @@ import com.example.watermeterreader.model.WaterMeterDetailsData
 import com.example.watermeterreader.repository.MeterReadingRepository
 import com.example.watermeterreader.repository.NotificationRepository
 import com.example.watermeterreader.repository.UserRepository
-import com.example.watermeterreader.room.SyncWorker
-import com.example.watermeterreader.room.meterreading.toMeterReadingData
-import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.Timestamp
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
-import java.util.Date
 import javax.inject.Inject
+
 sealed class SaveReadingStatus {
     object Idle : SaveReadingStatus()
     object Loading : SaveReadingStatus()
     data class Success(val reading: MeterReadingData) : SaveReadingStatus()
     data class Error(val message: String) : SaveReadingStatus()
 }
-
 enum class SortOrder{
     LATEST_FIRST,
     OLDEST_FIRST
 }
+
 @HiltViewModel
 class MeterReadingViewModel @Inject constructor(
     private val meterReadingRepository: MeterReadingRepository,
@@ -68,7 +55,6 @@ class MeterReadingViewModel @Inject constructor(
 
     private val _allMeterReadings = MutableStateFlow<List<MeterReadingData>>(emptyList())
 
-    // --- New State for Swipe to Refresh ---
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -84,7 +70,6 @@ class MeterReadingViewModel @Inject constructor(
     private val _notificationsSortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
     val notificationsSortOrder: StateFlow<SortOrder> = _notificationsSortOrder.asStateFlow()
 
-    // --- Meter Readings (History) ---
     private val _rawMeterReadings = MutableStateFlow<List<MeterReadingData>>(emptyList())
     val allMeterReadings: StateFlow<List<MeterReadingData>> =
         combine(_rawMeterReadings, _historySortOrder) { readings, sortOrder ->
@@ -99,7 +84,6 @@ class MeterReadingViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    // --- Notifications ---
     private val _rawNotifications = notificationRepository.getNotificationsForCurrentUser()
     val syncNotifications: StateFlow<List<SyncNotification>> =
         combine(_rawNotifications, _notificationsSortOrder) { notifications, sortOrder ->
@@ -113,8 +97,6 @@ class MeterReadingViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    // Get unread count from the repository (which now gets them from Room)
     val unreadNotificationCount: StateFlow<Int> =
         notificationRepository.getUnreadNotificationCountForCurrentUser()
             .stateIn(
@@ -125,106 +107,6 @@ class MeterReadingViewModel @Inject constructor(
 
     init {
         fetchReadingsBasedOnUserArea()
-        observeSyncStatus()
-        viewModelScope.launch {
-            meterReadingRepository.cleanDuplicateReadings() // Run once, then remove
-            val currentUserId = userRepository.getCurrentUserId()
-            val userEmail = userRepository.getCurrentUserEmail()
-            if (currentUserId != null && userEmail != null) {
-                userRepository.fetchUserDataByEmail(userEmail).fold(
-                    onSuccess = { userData ->
-                        userData?.areaOffice?.let { areaOffice ->
-                            Log.d("MeterReadingVM", "Running fixInvalidReadings for User ID: $currentUserId, Area: $areaOffice")
-                            meterReadingRepository.fixInvalidReadings(currentUserId, areaOffice)
-                        }
-                    },
-                    onFailure = { Log.e("MeterReadingVM", "Failed to fetch user data for fixing readings", it) }
-                )
-            }
-        }
-    }
-
-    private fun observeSyncStatus() {
-        viewModelScope.launch {
-            // Observe work by its unique name or tag
-            workManager.getWorkInfosForUniqueWorkLiveData("global_sync_readings") // Or by tag "sync_work_tag"
-                .observeForever { workInfos -> // Be careful with observeForever, manage lifecycle
-                    val running = workInfos.any { it.state == WorkInfo.State.RUNNING }
-                    _isSyncing.value = running
-
-                    val succeeded = workInfos.any { it.state == WorkInfo.State.SUCCEEDED }
-                    val failed = workInfos.any { it.state == WorkInfo.State.FAILED || it.state == WorkInfo.State.CANCELLED }
-
-                    if (succeeded && !running) {
-                        addNotification("Sync Successful", "Readings synced with server.", true)
-                        refreshMeterReadings() // Refresh data after sync
-                    } else if (failed && !running) {
-                        _syncMessage.value = "Sync failed or was cancelled."
-                        addNotification("Sync Failed", "Could not sync all readings.", false)
-                    }
-                }
-        }
-    }
-
-    // Call this when you want to manually trigger a sync
-    fun triggerManualSync() {
-        Log.d("MeterReadingVM", "Manual sync triggered.")
-        _isSyncing.value = true // Indicate sync is starting
-
-        // Option 1: Directly call repository (if not using WorkManager for manual trigger)
-        /*
-        viewModelScope.launch {
-            val result = meterReadingRepository.syncLocalReadings()
-            result.fold(
-                onSuccess = { (successful, failed) ->
-                    _isSyncing.value = false
-                    _syncMessage.value = "Manual sync: $successful synced, $failed failed."
-                    addNotification("Manual Sync", "$successful readings synced, $failed failed.", failed == 0)
-                    if (successful > 0) refreshMeterReadings()
-                },
-                onFailure = {
-                    _isSyncing.value = false
-                    _syncMessage.value = "Manual sync error: ${it.message}"
-                    addNotification("Manual Sync Error", "Error: ${it.message}", false)
-                }
-            )
-        }
-        */
-
-        // Option 2: Enqueue WorkManager task (recommended for background reliability)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-        val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(constraints)
-            .addTag("sync_work_tag")
-            .build()
-
-        workManager.enqueueUniqueWork(
-            "manual_global_sync_readings", // Different unique name if you want it separate from auto-syncs
-            ExistingWorkPolicy.REPLACE, // Replace if already one pending for manual sync
-            syncRequest
-        )
-        // observeSyncStatus will pick up the status
-    }
-
-    // --- Sorting Methods ---
-    fun toggleHistorySortOrder() {
-        _historySortOrder.value = if (_historySortOrder.value == SortOrder.LATEST_FIRST) {
-            SortOrder.OLDEST_FIRST
-        } else {
-            SortOrder.LATEST_FIRST
-        }
-        Log.d("MeterReadingVM", "History sort order toggled to: ${_historySortOrder.value}")
-    }
-
-    fun toggleNotificationsSortOrder() {
-        _notificationsSortOrder.value = if (_notificationsSortOrder.value == SortOrder.LATEST_FIRST) {
-            SortOrder.OLDEST_FIRST
-        } else {
-            SortOrder.LATEST_FIRST
-        }
-        Log.d("MeterReadingVM", "Notifications sort order toggled to: ${_notificationsSortOrder.value}")
     }
 
     fun prepareForNewReading(consumer: Consumer, waterDetails: WaterMeterDetailsData) {
@@ -258,34 +140,27 @@ class MeterReadingViewModel @Inject constructor(
                 _saveStatus.value = SaveReadingStatus.Error("Invalid reading: present reading is greater than previous reading")
                 return@launch
             }
-            // Recalculate if it could be negative due to other subtractions
             val actualCubicMeterUsed = if (consumer.lastRecordedReading >= presentReadingValue) {
                 consumer.lastRecordedReading - presentReadingValue
             } else {
-                // Handle case where present reading is unexpectedly higher,
-                // this might be an error or a meter reset scenario.
-                // For now, let's assume it should not happen based on your check.
-                // If it can, define how cubicMeterUsed and amount are calculated.
-                0 // Or some other logic
+                0
             }
-
 
             val rate = when (consumer.consumerType.lowercase()) {
                 "residential" -> waterDetails.rateResidential
                 "commercial" -> waterDetails.rateCommercial
                 "industrial" -> waterDetails.rateIndustrial
                 "institutional" -> waterDetails.rateInstitutional
-                else -> waterDetails.basicCharge // Fallback rate
+                else -> waterDetails.basicCharge
             }
             val amount = actualCubicMeterUsed * rate + consumer.otherCharges + consumer.meterloan
 
-            // Initial reading data, readingID will be handled by the repository
             val readingToSave = MeterReadingData(
-                readingID = "", // Repository will manage this
+                readingID = "",
                 consumerName = consumer.consumerName,
                 meterSerialNumber = consumer.meterSerialNumber,
                 consumerAccountNumber = consumer.consumerAccountNumber,
-                serviceAddress = consumer.serviceAddress, // Pass it, repo can verify/update
+                serviceAddress = consumer.serviceAddress,
                 previousReading = consumer.lastRecordedReading,
                 presentReading = presentReadingValue,
                 cubicMeterUsed = actualCubicMeterUsed,
@@ -299,37 +174,62 @@ class MeterReadingViewModel @Inject constructor(
                 meterReadingData = readingToSave,
                 consumerDocumentId = consumer.consumerAccountNumber,
                 newLastRecordedReadingForConsumer = presentReadingValue
-            ).onSuccess { savedReading -> // savedReading now has a local UUID or Firestore ID
+            ).onSuccess { savedReading ->
                 _currentMeterReadingDetails.value = savedReading
-                if (savedReading.readingID.isNotBlank()) { // readingID should now be populated
+                if (savedReading.readingID.isNotBlank()) {
                     _saveStatus.value = SaveReadingStatus.Success(savedReading)
-                    Log.d("MeterReadingVM", "Reading processing successful. ID: ${savedReading.readingID}, Synced: ${savedReading.readingID != "" && !savedReading.readingID.contains("-")}") // Basic check if it looks like Firestore ID
+                    Log.d("MeterReadingVM", "Reading processing successful. ID: ${savedReading.readingID}, Synced: ${savedReading.readingID != "" && !savedReading.readingID.contains("-")}")
 
-                    // Schedule a general sync worker rather than per reading,
-                    // if your sync worker handles all unsynced items.
+                    /*----Automatic Syncing----
                     val constraints = Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
                         .build()
                     val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>()
                         .setConstraints(constraints)
-                        .addTag("sync_work_tag") // Use a consistent tag
+                        .addTag("sync_work_tag")
                         .build()
 
                     workManager.enqueueUniqueWork(
-                        "global_sync_readings", // Unique name for the global sync operation
-                        ExistingWorkPolicy.KEEP, // Or REPLACE if you want new requests to override old
+                        "global_sync_readings",
+                        ExistingWorkPolicy.KEEP,
                         syncRequest
                     )
                     Log.d("MeterReadingVM", "Enqueued global sync worker.")
+                    */
 
                 } else {
-                    // This case should ideally not happen if repository always returns a reading with an ID (temp or Firestore)
                     _saveStatus.value = SaveReadingStatus.Error("Reading saved, but ID is missing.")
                     Log.e("MeterReadingVM", "Reading processed but readingID is blank in the result.")
                 }
             }.onFailure { e ->
                 _saveStatus.value = SaveReadingStatus.Error("Failed to save reading: ${e.message}")
             }
+        }
+    }
+
+    private fun fetchReadingsBasedOnUserArea() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val currentUserEmail = userRepository.getCurrentUserEmail()
+            var userAreaOffice: String? = null
+            if (currentUserEmail != null) {
+                userRepository.fetchUserDataByEmail(currentUserEmail).fold(
+                    onSuccess = { userData -> userAreaOffice = userData?.areaOffice },
+                    onFailure = { Log.e("MeterReadingVM", "Failed to fetch user data to get area office.") }
+                )
+            }
+            val result = meterReadingRepository.getAllReadings(userAreaOffice)
+            result.fold(
+                onSuccess = { readings ->
+                    _rawMeterReadings.value = readings
+                    Log.d("MeterReadingViewModel", "Fetched ${readings.size} meter readings (Area: ${userAreaOffice ?: "All"})")
+                },
+                onFailure = { exception ->
+                    Log.e("MeterReadingViewModel", "Error fetching readings (Area: ${userAreaOffice ?: "All"})", exception)
+                    _rawMeterReadings.value = emptyList()
+                }
+            )
+            _isLoading.value = false
         }
     }
 
@@ -355,11 +255,6 @@ class MeterReadingViewModel @Inject constructor(
         }
     }
 
-    fun resetSaveStatus() {
-        _saveStatus.value = SaveReadingStatus.Idle
-    }
-
-    // Fetch all meter readings
     fun fetchAllReadings() {
         viewModelScope.launch {
             val result = meterReadingRepository.getAllReadings()
@@ -376,39 +271,162 @@ class MeterReadingViewModel @Inject constructor(
         }
     }
 
-    private fun fetchReadingsBasedOnUserArea() {
+    fun syncReadingsFromSettingsButton() {
         viewModelScope.launch {
-            _isLoading.value = true
-            val currentUserEmail = userRepository.getCurrentUserEmail()
-            var userAreaOffice: String? = null
+            _isSyncing.value = true
+            _syncMessage.value = "Syncing readings with server..."
 
-            if (currentUserEmail != null) {
-                userRepository.fetchUserDataByEmail(currentUserEmail).fold(
-                    onSuccess = { userData -> userAreaOffice = userData?.areaOffice },
-                    onFailure = { Log.e("MeterReadingVM", "Failed to fetch user data to get area office.") }
+            try {
+                val result = meterReadingRepository.syncLocalReadings()
+
+                result.fold(
+                    onSuccess = { (successfulFirestoreSyncs, failedFirestoreSyncs) ->
+                        val totalAttemptedFirestore = successfulFirestoreSyncs + failedFirestoreSyncs
+                        val message: String
+
+                        if (totalAttemptedFirestore > 0) {
+                            if (successfulFirestoreSyncs > 0 && failedFirestoreSyncs == 0) {
+                                message = "$successfulFirestoreSyncs readings synced successfully to the server."
+                                addSettingsButtonSyncNotification("Sync Successful", message, true)
+                                _syncMessage.value = message
+                            } else if (successfulFirestoreSyncs > 0 && failedFirestoreSyncs > 0) {
+                                message = "$successfulFirestoreSyncs readings synced, $failedFirestoreSyncs failed. Check details."
+                                addSettingsButtonSyncNotification("Sync Partially Successful", message, false)
+                                _syncMessage.value = message
+                            } else {
+                                message = "Failed to sync $failedFirestoreSyncs readings to the server. Please check connection or try again."
+                                addSettingsButtonSyncNotification("Sync Failed", message, false)
+                                _syncMessage.value = message
+                            }
+                            refreshMeterReadings()
+                        } else {
+                            message = "No pending readings to sync to the server."
+                            _syncMessage.value = message
+                            Log.i("MeterReadingVM", "Settings Sync: No readings to upload to Firestore.")
+                        }
+                    },
+                    onFailure = { e ->
+                        Log.e("MeterReadingVM", "Settings Sync: Repository sync failed", e)
+                        val errorMessage = "Sync failed: ${e.message}"
+                        _syncMessage.value = errorMessage
+                        addSettingsButtonSyncNotification("Sync Error", "An error occurred during server sync: ${e.message}", false)
+                    }
                 )
+            } catch (e: Exception) {
+                Log.e("MeterReadingVM", "Settings Sync: Critical error during sync", e)
+                val errorMessage = "Sync critical error: ${e.message}"
+                _syncMessage.value = errorMessage
+                addSettingsButtonSyncNotification("Sync Critical Error", "A critical error occurred. Please check logs.", false)
+            } finally {
+                _isSyncing.value = false
             }
-
-            val result = meterReadingRepository.getAllReadings(userAreaOffice)
-            result.fold(
-                onSuccess = { readings ->
-                    _rawMeterReadings.value = readings
-                    Log.d("MeterReadingViewModel", "Fetched ${readings.size} meter readings (Area: ${userAreaOffice ?: "All"})")
-                },
-                onFailure = { exception ->
-                    Log.e("MeterReadingViewModel", "Error fetching readings (Area: ${userAreaOffice ?: "All"})", exception)
-                    _rawMeterReadings.value = emptyList()
-                }
-            )
-            _isLoading.value = false
         }
+    }
+
+    fun forceSyncPendingReadings() {
+        viewModelScope.launch {
+            _isSyncing.value = true
+            _syncMessage.value = "Attempting to sync all pending readings..."
+            try {
+                val result = meterReadingRepository.syncLocalReadings()
+                result.fold(
+                    onSuccess = { (successfulCount, failedCount) ->
+                        _syncMessage.value = "Sync attempt finished: $successfulCount synced, $failedCount failed."
+                        if (successfulCount > 0) {
+                            addNotification("Sync Complete", "$successfulCount readings were successfully synced.", true)
+                            refreshMeterReadings()
+                        } else if (failedCount > 0) {
+                            addNotification("Sync Incomplete", "$failedCount readings could not be synced. Check connection or try again.", false)
+                        } else {
+                            addNotification("Sync Status", "No pending readings to sync.", true)
+                        }
+                    },
+                    onFailure = { e ->
+                        _syncMessage.value = "Sync failed: ${e.message}"
+                        addNotification("Sync Failed", "An error occurred: ${e.message}", false)
+                    }
+                )
+            } catch (e: Exception) {
+                _syncMessage.value = "Sync critical error: ${e.message}"
+                addNotification("Sync Error", "A critical error occurred during sync.", false)
+            } finally {
+                _isSyncing.value = false
+            }
+        }
+    }
+
+    // --- Notifications ---
+
+    private fun addSettingsButtonSyncNotification(title: String, message: String, isSuccess: Boolean) {
+        viewModelScope.launch {
+            val currentUserId = userRepository.getCurrentUserId()
+            if (currentUserId == null) {
+                Log.w("MeterReadingVM", "Cannot add settings sync notification, user not logged in.")
+                return@launch
+            }
+            val newNotification = SyncNotification(
+                title = title,
+                message = message,
+                isSuccess = isSuccess,
+                isRead = false,
+                userId = currentUserId
+            )
+            notificationRepository.saveNotification(newNotification)
+            Log.d("MeterReadingVM", "Added Settings Button Sync Notification: $title")
+        }
+    }
+
+    private fun addNotification(title: String, message: String, isSuccess: Boolean) {
+        viewModelScope.launch {
+            val currentUserId = userRepository.getCurrentUserId()
+            if (currentUserId == null) {
+                Log.w("MeterReadingVM", "Cannot add general notification, user not logged in.")
+                return@launch
+            }
+            val newNotification = SyncNotification(
+                title = title,
+                message = message,
+                isSuccess = isSuccess,
+                isRead = false,
+                userId = currentUserId
+            )
+            notificationRepository.saveNotification(newNotification)
+            Log.d("MeterReadingVM", "Added General Notification: $title - THIS MIGHT BE A SOURCE OF SPAM IF USED BROADLY")
+        }
+    }
+    fun markAllNotificationsAsRead() {
+        viewModelScope.launch {
+            notificationRepository.markAllNotificationsAsReadForCurrentUserInDb()
+        }
+    }
+
+    // --- Sorting Methods ---
+    fun toggleHistorySortOrder() {
+        _historySortOrder.value = if (_historySortOrder.value == SortOrder.LATEST_FIRST) {
+            SortOrder.OLDEST_FIRST
+        } else {
+            SortOrder.LATEST_FIRST
+        }
+        Log.d("MeterReadingVM", "History sort order toggled to: ${_historySortOrder.value}")
+    }
+
+    fun toggleNotificationsSortOrder() {
+        _notificationsSortOrder.value = if (_notificationsSortOrder.value == SortOrder.LATEST_FIRST) {
+            SortOrder.OLDEST_FIRST
+        } else {
+            SortOrder.LATEST_FIRST
+        }
+        Log.d("MeterReadingVM", "Notifications sort order toggled to: ${_notificationsSortOrder.value}")
     }
 
     fun refreshMeterReadings() {
         fetchReadingsBasedOnUserArea()
     }
 
-    // Clear all readings
+    fun resetSaveStatus() {
+        _saveStatus.value = SaveReadingStatus.Idle
+    }
+
     fun clearAllReadings() {
         viewModelScope.launch {
             val result = meterReadingRepository.deleteAllReadings()
@@ -450,14 +468,12 @@ class MeterReadingViewModel @Inject constructor(
                         return@fold
                     }
 
-                    // Log all readings for debugging
                     val currentReadings = _rawMeterReadings.value
                     Log.d("MeterReadingVM", "All readings before clear (count: ${currentReadings.size}):")
                     currentReadings.forEach { reading ->
                         Log.d("MeterReadingVM", "Reading: ID=${reading.readingID}, UserID=${reading.readByUserId}, Address=${reading.serviceAddress}")
                     }
 
-                    // Filter readings to clear based on areaOffice
                     val readingsToClear = _rawMeterReadings.value.filter {
                         it.serviceAddress.contains(areaOfficeToClear, ignoreCase = true) || it.serviceAddress.isEmpty()
                     }
@@ -469,11 +485,9 @@ class MeterReadingViewModel @Inject constructor(
                         onSuccess = {
                             val deletedCount = meterReadingRepository.getDeletedCount()
                             if (deletedCount > 0) {
-                                // Update local state
                                 _rawMeterReadings.value = _rawMeterReadings.value.filterNot {
                                     it.serviceAddress.contains(areaOfficeToClear, ignoreCase = true) || it.serviceAddress.isEmpty()
                                 }
-                                // Refresh readings
                                 fetchReadingsBasedOnUserArea()
                                 addNotification(
                                     "Readings Cleared",
@@ -509,68 +523,6 @@ class MeterReadingViewModel @Inject constructor(
         }
     }
 
-    fun uploadPendingReadings() {
-        viewModelScope.launch {
-            _isSyncing.value = true
-            _syncMessage.value = null
-            try {
-                kotlinx.coroutines.delay(2000)
-                val success = Math.random() > 0.3
-
-                if (success) {
-                    addNotification(
-                        title = "Sync Successful",
-                        message = "All field readings have been uploaded.",
-                        isSuccess = true
-                    )
-                } else {
-                    addNotification(
-                        title = "Sync Failed",
-                        message = "Could not upload field readings. Please try again.",
-                        isSuccess = false
-                    )
-                }
-            } catch (e: Exception) {
-                val errorMessage = "An error occurred during sync: ${e.message}"
-                _syncMessage.value = errorMessage
-                addNotification(
-                    title = "Sync Error",
-                    message = "An unexpected error occurred during synchronization.",
-                    isSuccess = false
-                )
-            } finally {
-                _isSyncing.value = false
-            }
-        }
-    }
-
-    private fun addNotification(title: String, message: String, isSuccess: Boolean) {
-        viewModelScope.launch {
-            val currentUserId = userRepository.getCurrentUserId() // << GET CURRENT USER ID
-            if (currentUserId == null) {
-                Log.w("MeterReadingVM", "Cannot add notification, user not logged in.")
-                // Optionally, you might still want to create a "guest" notification or log this issue.
-                return@launch
-            }
-            val newNotification = SyncNotification(
-                title = title,
-                message = message,
-                isSuccess = isSuccess,
-                isRead = false,
-                userId = currentUserId
-            )
-            notificationRepository.saveNotification(newNotification)
-            // StateFlow observing the DB will update UI automatically
-        }
-    }
-
-    fun markAllNotificationsAsRead() {
-        viewModelScope.launch {
-            // This will now use the repository method that operates on the current user's notifications
-            notificationRepository.markAllNotificationsAsReadForCurrentUserInDb() // << MODIFIED
-        }
-    }
-
     fun clearSyncMessage() {
         _syncMessage.value = null
     }
@@ -578,39 +530,6 @@ class MeterReadingViewModel @Inject constructor(
     fun clearAllNotifications() {
         viewModelScope.launch {
             notificationRepository.clearAllNotificationsForCurrentUserFromDb()
-        }
-    }
-
-    fun forceSyncPendingReadings() {
-        viewModelScope.launch {
-            _isSyncing.value = true
-            _syncMessage.value = "Attempting to sync all pending readings..."
-            try {
-                // Directly call the repository's sync function for an immediate attempt
-                val result = meterReadingRepository.syncLocalReadings()
-                result.fold(
-                    onSuccess = { (successfulCount, failedCount) ->
-                        _syncMessage.value = "Sync attempt finished: $successfulCount synced, $failedCount failed."
-                        if (successfulCount > 0) {
-                            addNotification("Sync Complete", "$successfulCount readings were successfully synced.", true)
-                            refreshMeterReadings() // Refresh the list
-                        } else if (failedCount > 0) {
-                            addNotification("Sync Incomplete", "$failedCount readings could not be synced. Check connection or try again.", false)
-                        } else {
-                            addNotification("Sync Status", "No pending readings to sync.", true) // Or a different message
-                        }
-                    },
-                    onFailure = { e ->
-                        _syncMessage.value = "Sync failed: ${e.message}"
-                        addNotification("Sync Failed", "An error occurred: ${e.message}", false)
-                    }
-                )
-            } catch (e: Exception) { // Catch any unexpected exceptions from the launch scope itself
-                _syncMessage.value = "Sync critical error: ${e.message}"
-                addNotification("Sync Error", "A critical error occurred during sync.", false)
-            } finally {
-                _isSyncing.value = false
-            }
         }
     }
 }

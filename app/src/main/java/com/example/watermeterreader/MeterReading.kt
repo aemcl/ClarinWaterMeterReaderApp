@@ -84,10 +84,10 @@ class FourDigitDashTransformation : VisualTransformation {
                 if (i < input.length) {
                     append(input[i])
                 } else {
-                    append('-') // Placeholder for empty digits
+                    append('-')
                 }
                 if (i < maxLength - 1) {
-                    append(' ') // Add space between digits/placeholders
+                    append(' ')
                 }
             }
         }
@@ -96,21 +96,14 @@ class FourDigitDashTransformation : VisualTransformation {
             text = AnnotatedString(formattedText),
             offsetMapping = object : OffsetMapping {
                 override fun originalToTransformed(offset: Int): Int {
-                    // Each original character takes up 2 spots in transformed (char + space),
-                    // except the last one if it's the maxLength-th char.
                     if (offset >= maxLength) {
-                        // If original offset is at or beyond maxLength (e.g. 4 for "1234"),
-                        // transformed should be at the end of "X X X X" which is index 7.
                         return maxLength * 2 - 1
                     }
                     return offset * 2
                 }
 
                 override fun transformedToOriginal(offset: Int): Int {
-                    // If transformed offset is odd, it's a space, map to previous char's end.
-                    // If transformed offset is even, it's a char, map to that char's end.
                     val originalOffset = (offset + 1) / 2
-                    // Ensure the original offset does not exceed the input length
                     return originalOffset.coerceAtMost(input.length)
                 }
             }
@@ -145,6 +138,30 @@ fun MeterReading(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    //for submit button onclick
+    val reading = presentReading.toIntOrNull()
+    val currentConsumer = consumer
+    val currentWaterDetails = waterDetails
+    val readerId = loggedInUser?.userID
+
+    val isReadingLogicallyCorrect by remember(consumer, presentReading){
+        derivedStateOf {
+            val currentReading = presentReading.toIntOrNull()
+            val previousReadingFromConsumer = consumer?.lastRecordedReading
+            currentReading != null && previousReadingFromConsumer != null && previousReadingFromConsumer > currentReading
+        }
+    }
+
+    val isSubmitEnabled by remember(isChecked, isReadingLogicallyCorrect, presentReading, consumer) {
+        derivedStateOf {
+            isChecked &&
+                    isReadingLogicallyCorrect &&
+                    presentReading.length == 4 &&
+                    presentReading.all { it.isDigit() } &&
+                    consumer != null
+        }
+    }
+
     LaunchedEffect(saveStatus) {
         when (val status = saveStatus) {
             is SaveReadingStatus.Success -> {
@@ -168,23 +185,6 @@ fun MeterReading(
                 meterReadingViewModel.resetSaveStatus()
             }
             else -> Unit
-        }
-    }
-    val isReadingLogicallyCorrect by remember(consumer, presentReading){
-        derivedStateOf {
-            val currentReading = presentReading.toIntOrNull()
-            val previousReadingFromConsumer = consumer?.lastRecordedReading
-            currentReading != null && previousReadingFromConsumer != null && previousReadingFromConsumer > currentReading
-        }
-    }
-
-    val isSubmitEnabled by remember(isChecked, isReadingLogicallyCorrect, presentReading, consumer) {
-        derivedStateOf {
-            isChecked &&
-                    isReadingLogicallyCorrect &&
-                    presentReading.length == 4 &&
-                    presentReading.all { it.isDigit() } &&
-                    consumer != null
         }
     }
 
@@ -282,8 +282,8 @@ fun MeterReading(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,
                             cursorColor = MaterialTheme.colorScheme.primary,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
+                            focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                            unfocusedIndicatorColor = MaterialTheme.colorScheme.primary,
                     ),
                         shape = RoundedCornerShape(8.dp)
                     )
@@ -291,7 +291,7 @@ fun MeterReading(
                     Text(
                         "Enter Consumer Name or Water Meter No.",
                         color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 19.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 85.dp)
                     )
@@ -355,15 +355,15 @@ fun MeterReading(
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
                                 consumerViewModel.searchConsumer(searchInput, loggedInUser?.areaOffice ?: "") { success ->
-                                if (success) {
-                                    consumer?.consumerAccountNumber?.let { accountNumber ->
-                                        meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
+                                    if (success) {
+                                        consumer?.consumerAccountNumber?.let { accountNumber ->
+                                            meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
+                                        }
+                                    } else {
+                                        errorMessage = "Consumer not found or invalid search term."
+                                        showErrorDialog = true
                                     }
-                                } else {
-                                    errorMessage = "Consumer not found or invalid search term."
-                                    showErrorDialog = true
                                 }
-                            }
                             }
                         },
                         modifier = Modifier
@@ -416,11 +416,6 @@ fun MeterReading(
                     // Submit Button onClick
                     Button(
                         onClick = {
-                            val reading = presentReading.toIntOrNull()
-                            val currentConsumer = consumer
-                            val currentWaterDetails = waterDetails
-                            val readerId = loggedInUser?.userID
-
                             if (currentConsumer == null || currentWaterDetails == null || reading == null || readerId == null) {
                                 errorMessage = when {
                                     currentConsumer == null -> "Consumer data not available."
@@ -441,7 +436,7 @@ fun MeterReading(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                         shape = RoundedCornerShape(100.dp)
                     ) {
-                        Text("Submit", fontSize = 25.sp)
+                        Text("Submit", fontSize = 20.sp)
                     }
                     Button(
                         onClick = {
@@ -463,7 +458,7 @@ fun MeterReading(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onPrimary),
                         shape = RoundedCornerShape(100.dp)
                     ) {
-                        Text("Try Again", color = MaterialTheme.colorScheme.secondary, fontSize = 25.sp)
+                        Text("Try Again", color = MaterialTheme.colorScheme.secondary, fontSize = 20.sp)
                     }
                     Spacer(modifier = Modifier.height(20.dp))
                 }

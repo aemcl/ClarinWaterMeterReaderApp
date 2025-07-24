@@ -1,15 +1,18 @@
 @file:Suppress("DEPRECATION")
-
 package com.example.watermeterreader.modules
 
 import android.content.Context
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
-import com.example.watermeterreader.room.consumer.ConsumerDao
-import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
+import androidx.room.Room
+import androidx.work.WorkManager
+import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.example.watermeterreader.room.consumer.ConsumerDao
+import com.example.watermeterreader.room.meterreading.MeterReadingDao
+import com.example.watermeterreader.room.meterreading.MeterReadingDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,7 +22,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object FirebaseModule {
+object AppModules {
     @Provides
     @Singleton
     fun provideContext(@ApplicationContext context: Context): Context{
@@ -57,5 +60,37 @@ object FirebaseModule {
         context: Context
     ): MeterReadingRepository {
         return MeterReadingRepository(firestore, localDao, context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideMeterReadingDatabase(@ApplicationContext appContext: Context): MeterReadingDatabase {
+        return Room.databaseBuilder(
+            appContext,
+            MeterReadingDatabase::class.java,
+            "water_meter_reader_database"
+        )
+            .fallbackToDestructiveMigration(false)
+            .build()
+    }
+    @Provides
+    fun provideMeterReadingDao(database: MeterReadingDatabase): MeterReadingDao {
+        return database.meterReadingDao()
+    }
+    @Provides
+    fun provideConsumerDao(database: MeterReadingDatabase): ConsumerDao {
+        return database.consumerDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideWorkManager(@ApplicationContext appContext: Context): WorkManager {
+        return WorkManager.getInstance(appContext)
+    }
+
+    @Provides
+    @Singleton
+    fun provideNotificationDao(database: MeterReadingDatabase): SyncNotificationDao {
+        return database.syncNotificationDao()
     }
 }
