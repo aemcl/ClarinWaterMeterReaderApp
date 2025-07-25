@@ -4,10 +4,10 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import com.example.watermeterreader.room.notifications.SyncNotificationDao
-import com.example.watermeterreader.room.notifications.SyncNotificationEntity
 import com.example.watermeterreader.room.consumer.ConsumerDao
 import com.example.watermeterreader.room.consumer.ConsumerEntity
+import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.example.watermeterreader.room.notifications.SyncNotificationEntity
 
 @Database(
     entities = [
@@ -15,7 +15,7 @@ import com.example.watermeterreader.room.consumer.ConsumerEntity
         SyncNotificationEntity::class,
         ConsumerEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class MeterReadingDatabase : RoomDatabase() {
@@ -34,7 +34,7 @@ abstract class MeterReadingDatabase : RoomDatabase() {
                     MeterReadingDatabase::class.java,
                     "water_meter_reader_database"
                 )
-                .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigration(false)
                 .build()
                 INSTANCE = instance
                 instance

@@ -46,7 +46,6 @@ import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
-import kotlinx.coroutines.launch
 
 @Composable
 fun Settings(
@@ -59,7 +58,6 @@ fun Settings(
     val userData by userViewModel.userData.collectAsState()
 
     val isSyncing by meterReadingViewModel.isSyncing.collectAsState()
-    val syncMessage by meterReadingViewModel.syncMessage.collectAsState()
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -73,19 +71,6 @@ fun Settings(
             else -> Unit
         }
     }
-
-    LaunchedEffect(syncMessage) {
-        syncMessage?.let { message ->
-            scope.launch {
-                snackbarHostState.showSnackbar(
-                    message = message,
-                    duration = androidx.compose.material3.SnackbarDuration.Short
-                )
-                meterReadingViewModel.clearSyncMessage()
-            }
-        }
-    }
-
      Box(modifier = Modifier.fillMaxSize()){
         SettingsProfileLayout(navController, profileImageRes = R.drawable.user) {
             userData?.name?.let{

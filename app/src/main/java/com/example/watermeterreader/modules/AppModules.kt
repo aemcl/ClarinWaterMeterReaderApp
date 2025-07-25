@@ -2,17 +2,18 @@
 package com.example.watermeterreader.modules
 
 import android.content.Context
-import com.example.watermeterreader.repository.ConsumerRepository
-import com.example.watermeterreader.repository.MeterReadingRepository
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreSettings
 import androidx.room.Room
 import androidx.work.WorkManager
-import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.example.watermeterreader.repository.ConsumerRepository
+import com.example.watermeterreader.repository.MeterReadingRepository
+import com.example.watermeterreader.repository.UserRepository
 import com.example.watermeterreader.room.consumer.ConsumerDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDatabase
+import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -48,18 +49,23 @@ object AppModules {
 
     @Provides
     @Singleton
-    fun provideConsumerRepository(firestore: FirebaseFirestore, context: Context, consumerDao: ConsumerDao): ConsumerRepository {
-        return ConsumerRepository(firestore, context, consumerDao)
+    fun provideConsumerRepository(
+        db: FirebaseFirestore,
+        context: Context,
+        consumerDao: ConsumerDao,
+        userRepository: UserRepository
+    ): ConsumerRepository {
+        return ConsumerRepository(db, context, consumerDao, userRepository)
     }
-
     @Provides
     @Singleton
     fun provideMeterReadingRepository(
         firestore: FirebaseFirestore,
         localDao: MeterReadingDao,
-        context: Context
+        context: Context,
+        consumerRepository: ConsumerRepository
     ): MeterReadingRepository {
-        return MeterReadingRepository(firestore, localDao, context)
+        return MeterReadingRepository(firestore, localDao, context, consumerRepository)
     }
 
     @Provides

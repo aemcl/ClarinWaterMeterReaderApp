@@ -183,9 +183,9 @@ fun MeterReadingDetails(
                     DetailItem("Service Address:", consumer?.serviceAddress ?: "N/A")
                     DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A")
                     DetailItem("Billing Period", waterMeterDetails?.let {
-                            "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
-                                    "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
-                        } ?: "N/A")
+                        "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
+                                "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
+                    } ?: "N/A")
                     Spacer(modifier = Modifier.height(8.dp))
                     DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")
                     DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}")

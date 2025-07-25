@@ -21,7 +21,7 @@ class ConsumerViewModel @Inject constructor(
     private val _consumerSuggestions = MutableStateFlow<List<Consumer>>(emptyList())
     val consumerSuggestions = _consumerSuggestions.asStateFlow()
 
-    fun searchConsumer(query: String,userAreaOffice: String, onResult: (Boolean) -> Unit) {
+    fun searchConsumer(query: String, userAreaOffice: String, onResult: (Boolean) -> Unit) {
         if (query.isBlank()) {
             _consumer.value = null
             onResult(false)
@@ -84,7 +84,7 @@ class ConsumerViewModel @Inject constructor(
                     Log.d("ConsumerViewModel", "Fetched ${consumers.size} suggestions for query: $query")
                 },
                 onFailure = { e ->
-                    Log.e("ConsumerViewModel viewmodel", "Error fetching suggestions", e)
+                    Log.e("ConsumerViewModel", "Error fetching suggestions", e)
                     _consumerSuggestions.value = emptyList()
                 }
             )
@@ -99,5 +99,24 @@ class ConsumerViewModel @Inject constructor(
     fun resetConsumer() {
         _consumer.value = null
         _consumerSuggestions.value = emptyList()
+    }
+
+    // New method to refresh consumer data
+    fun refreshConsumer(accountNumber: String) {
+        viewModelScope.launch {
+            consumerRepository.refreshConsumerAfterSync(accountNumber).fold(
+                onSuccess = { consumer ->
+                    if (consumer != null) {
+                        _consumer.value = consumer
+                        Log.d("ConsumerViewModel", "Refreshed consumer $accountNumber with lastRecordedReading: ${consumer.lastRecordedReading}")
+                    } else {
+                        Log.w("ConsumerViewModel", "No consumer found for $accountNumber during refresh")
+                    }
+                },
+                onFailure = { e ->
+                    Log.e("ConsumerViewModel", "Error refreshing consumer $accountNumber", e)
+                }
+            )
+        }
     }
 }

@@ -6,7 +6,6 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.watermeterreader.model.UserData
 import com.example.watermeterreader.repository.UserRepository
 import com.google.firebase.auth.FirebaseAuth
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,17 +32,21 @@ class AuthViewModel @Inject constructor(
     private val userRepository: UserRepository
 ): ViewModel() {
     private val _authState = MutableLiveData<AuthState>()
-    val authState : LiveData<AuthState> = _authState
+    val authState: LiveData<AuthState> = _authState
     private val _passwordResetState = MutableLiveData<PasswordResetState>()
     val passwordResetState: LiveData<PasswordResetState> = _passwordResetState
 
     init {
         val currentUser = firebaseAuth.currentUser
-        if (currentUser != null){
+        if (currentUser != null) {
             _authState.value = AuthState.Authenticated(currentUser.email)
             Log.d("AuthViewModel", "User already authenticated. Email: ${currentUser.email}")
             viewModelScope.launch {
-                currentUser.email?.let { userRepository.fetchUserDataByEmail(it) }
+                currentUser.email?.let { email ->
+                    if (userRepository.userData.value?.email != email) {
+                        userRepository.fetchUserDataByEmail(email)
+                    }
+                }
             }
         } else {
             _authState.value = AuthState.Unauthenticated
@@ -57,7 +60,11 @@ class AuthViewModel @Inject constructor(
                     _authState.value = AuthState.Authenticated(firebaseUser.email)
                     Log.d("AuthViewModel", "Auth state listener: User authenticated. Email: ${firebaseUser.email}")
                     viewModelScope.launch {
-                        firebaseUser.email?.let { userRepository.fetchUserDataByEmail(it) }
+                        firebaseUser.email?.let { email ->
+                            if (userRepository.userData.value?.email != email) {
+                                userRepository.fetchUserDataByEmail(email)
+                            }
+                        }
                     }
                 }
             } else {
@@ -70,32 +77,27 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun login(email: String, password: String){
-        if (email.isEmpty() || password.isEmpty()){
+    fun login(email: String, password: String) {
+        if (email.isEmpty() || password.isEmpty()) {
             _authState.value = AuthState.Error("Email and Password cannot be empty")
             return
         }
-        _authState.value= AuthState.Loading
-        firebaseAuth.signInWithEmailAndPassword(email,password)
+        _authState.value = AuthState.Loading
+        firebaseAuth.signInWithEmailAndPassword(email, password)
             .addOnCompleteListener { task ->
-                if (task.isSuccessful){
+                if (task.isSuccessful) {
                     val loggedInUser = task.result?.user
                     _authState.value = AuthState.Authenticated(loggedInUser?.email)
                     viewModelScope.launch {
-                        val currentEmail = userRepository.getCurrentUserEmail()
-                        if (currentEmail != null) {
-                            val result: Result<UserData?> = userRepository.fetchUserDataByEmail(currentEmail)
-                            if (result.isFailure) {
-                                val exception = result.exceptionOrNull()
-                                _authState.value = AuthState.Error("Failed to fetch user data: ${exception?.message ?: "Unknown error"}")
-                                Log.e("AuthViewModel", "Failed to fetch user data after login", exception)
+                        loggedInUser?.email?.let { email ->
+                            if (userRepository.userData.value?.email != email) {
+                                userRepository.fetchUserDataByEmail(email)
                             }
                         }
                     }
-                }else {
+                } else {
                     _authState.value = AuthState.Error(task.exception?.message ?: "Login Failed")
                 }
-
             }
     }
 

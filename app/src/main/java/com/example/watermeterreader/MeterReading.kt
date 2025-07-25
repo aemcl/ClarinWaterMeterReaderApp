@@ -2,7 +2,6 @@ package com.example.watermeterreader
 
 import android.util.Log
 import android.widget.Toast
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -67,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.watermeterreader.composable.DetailItem
 import com.example.watermeterreader.composable.TopBar
+import com.example.watermeterreader.utils.NetworkUtils
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.SaveReadingStatus
@@ -144,7 +143,7 @@ fun MeterReading(
     val currentWaterDetails = waterDetails
     val readerId = loggedInUser?.userID
 
-    val isReadingLogicallyCorrect by remember(consumer, presentReading){
+    val isReadingLogicallyCorrect by remember(consumer, presentReading) {
         derivedStateOf {
             val currentReading = presentReading.toIntOrNull()
             val previousReadingFromConsumer = consumer?.lastRecordedReading
@@ -165,7 +164,11 @@ fun MeterReading(
     LaunchedEffect(saveStatus) {
         when (val status = saveStatus) {
             is SaveReadingStatus.Success -> {
-                Toast.makeText(context, "Reading Saved!", Toast.LENGTH_SHORT).show()
+                if (!NetworkUtils.isNetworkAvailable(context)) {
+                    Toast.makeText(context, "Saved locally, will sync when online", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Reading Saved!", Toast.LENGTH_SHORT).show()
+                }
                 status.reading.readingID.takeIf { it.isNotBlank() }?.let { readingID ->
                     Log.d("MeterReading", "Navigating to MeterReadingDetails with readingID: $readingID")
                     navController.navigate("${Routes.readingdetails}/$readingID") {

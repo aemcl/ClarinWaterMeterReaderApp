@@ -9,8 +9,11 @@ import com.example.watermeterreader.model.Admin
 import com.example.watermeterreader.model.UserData
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +29,7 @@ class UserRepository @Inject constructor(
     private val db: FirebaseFirestore
 ) {
     private val _userData = MutableStateFlow<UserData?>(null)
+    val userData: StateFlow<UserData?> = _userData.asStateFlow()
     private val _isLoading = MutableStateFlow<Boolean>(false)
     private val _errorState = MutableStateFlow<Throwable?>(null)
 
@@ -51,37 +55,45 @@ class UserRepository @Inject constructor(
     }
 
     suspend fun fetchUserDataByEmail(email: String): Result<UserData?> {
-        return try {
-            if (email.isBlank()) {
-                Log.e("UserRepository", "Email is blank")
-                Result.failure(IllegalArgumentException("Email cannot be blank"))
-            } else {
-                Log.d("UserRepository", "Fetching user data for email: $email")
-                val querySnapshot = db.collection(FirestoreUserCollection.USERS)
-                    .whereEqualTo("email", email)
-                    .limit(1)
-                    .get()
-                    .await()
-                if (!querySnapshot.isEmpty) {
-                    val documentSnapshot = querySnapshot.documents[0]
-                    val userData = documentSnapshot.toObject<UserData>()
-                    val authUid = auth.currentUser?.uid
+        if (email.isBlank()) {
+            Log.e("UserRepository", "Email is blank")
+            return Result.failure(IllegalArgumentException("Email cannot be blank"))
+        }
 
-                    if (userData != null && userData.userID != authUid && authUid != null) {
-                        db.collection(FirestoreUserCollection.USERS)
-                            .document(documentSnapshot.id)
-                            .update("userID", authUid)
-                            .await()
-                        Log.d("UserRepository", "Updated userID to $authUid for email: $email")
-                        userData.userID = authUid
-                    }
-                    Log.d("UserRepository", "Fetched user data: $userData")
-                    _userData.value = userData
-                    Result.success(userData)
-                } else {
-                    Log.d("UserRepository", "No user data found for email: $email")
-                    Result.success(null)
+        // Check cache first
+        _userData.value?.let { cachedUser ->
+            if (cachedUser.email == email) {
+                Log.d("UserRepository", "Returning cached user data for email: $email")
+                return Result.success(cachedUser)
+            }
+        }
+
+        return try {
+            Log.d("UserRepository", "Fetching user data for email: $email from Firestore")
+            val querySnapshot = db.collection(FirestoreUserCollection.USERS)
+                .whereEqualTo("email", email)
+                .limit(1)
+                .get(Source.DEFAULT) // Use cache if offline
+                .await()
+            if (!querySnapshot.isEmpty) {
+                val documentSnapshot = querySnapshot.documents[0]
+                val userData = documentSnapshot.toObject<UserData>()
+                val authUid = auth.currentUser?.uid
+
+                if (userData != null && userData.userID != authUid && authUid != null) {
+                    db.collection(FirestoreUserCollection.USERS)
+                        .document(documentSnapshot.id)
+                        .update("userID", authUid)
+                        .await()
+                    Log.d("UserRepository", "Updated userID to $authUid for email: $email")
+                    userData.userID = authUid
                 }
+                Log.d("UserRepository", "Fetched user data: $userData")
+                _userData.value = userData
+                Result.success(userData)
+            } else {
+                Log.d("UserRepository", "No user data found for email: $email")
+                Result.success(null)
             }
         } catch (e: Exception) {
             Log.e("UserRepository", "Error fetching user data for $email", e)
@@ -98,7 +110,7 @@ class UserRepository @Inject constructor(
     }
 
     suspend fun updateUserIdInFirestore() {
-        val email = "claroangelaevian@gmail.com"
+        val email = getCurrentUserEmail() ?: return
         val authUid = auth.currentUser?.uid ?: return
         val querySnapshot = db.collection(FirestoreUserCollection.USERS)
             .whereEqualTo("email", email)
@@ -111,6 +123,7 @@ class UserRepository @Inject constructor(
                 .update("userID", authUid)
                 .await()
             Log.d("UserRepository", "Updated userID to $authUid for email: $email")
+            _userData.value = _userData.value?.copy(userID = authUid)
         }
     }
 

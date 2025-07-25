@@ -7,15 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -29,10 +25,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.example.watermeterreader.composable.ListCard
 import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
-import com.example.watermeterreader.composable.TopBar
+import com.example.watermeterreader.composable.ListCard
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
 import com.example.watermeterreader.viewmodel.UserViewModel
 import java.text.SimpleDateFormat
@@ -49,7 +44,6 @@ fun History(
     val meterReadings by meterReadingViewModel.allMeterReadings.collectAsStateWithLifecycle()
     val userData by userViewModel.userData.collectAsStateWithLifecycle()
     val isRefreshing by meterReadingViewModel.isLoading.collectAsStateWithLifecycle()
-    val syncMessage by meterReadingViewModel.syncMessage.collectAsStateWithLifecycle()
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     val onRefresh = { meterReadingViewModel.refreshMeterReadings() }
 
@@ -69,21 +63,6 @@ fun History(
             onRefresh = onRefresh,
             modifier = Modifier.padding()
         ) {
-            if (syncMessage != null && !isRefreshing) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = syncMessage ?: "An error occurred",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
             if (meterReadings.isEmpty() && !isRefreshing) {
                 Box(
                     modifier = Modifier
