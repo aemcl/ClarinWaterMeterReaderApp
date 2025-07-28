@@ -22,11 +22,11 @@ import java.util.UUID
 
 data class MeterReadingEntity(
     @PrimaryKey val readingID: String = "",
-    val meterSerial: String,
+    val meterSerialNumber: String,
     val consumerAccountNumber: String,
-    val presentReading: Double,
-    val previousReading: Double,
-    val cubicMeterUsed: Double,
+    val presentReading: Int,
+    val previousReading: Int,
+    val cubicMeterUsed: Int,
     val amount: Double,
     val meterLoan: Double,
     val otherCharges: Double,
@@ -34,14 +34,14 @@ data class MeterReadingEntity(
     val serviceAddress: String,
     val billingPeriod: String,
     val isSynced: Boolean = false,
-    val readByUserId: String = "",
+    val readByUserId: String,
     val readingDate: Long = System.currentTimeMillis(),
     val ratePerCubicMeter: Double
 )
 
 fun MeterReadingEntity.toMeterReading(): MeterReading {
     return MeterReading(
-        meterSerial = meterSerial,
+        meterSerialNumber = meterSerialNumber,
         consumerAccountNumber = consumerAccountNumber,
         presentReading = presentReading,
         previousReading = previousReading,
@@ -52,25 +52,6 @@ fun MeterReadingEntity.toMeterReading(): MeterReading {
         consumerName = consumerName,
         serviceAddress = serviceAddress,
         billingPeriod = billingPeriod,
-        ratePerCubicMeter = ratePerCubicMeter
-    )
-}
-
-fun MeterReading.toEntity(readingID: String = ""): MeterReadingEntity {
-    return MeterReadingEntity(
-        meterSerial = meterSerial,
-        consumerAccountNumber = consumerAccountNumber,
-        presentReading = presentReading,
-        previousReading = previousReading,
-        cubicMeterUsed = cubicMeterUsed,
-        amount = amount,
-        meterLoan = meterLoan,
-        otherCharges = otherCharges,
-        consumerName = consumerName,
-        serviceAddress = serviceAddress,
-        billingPeriod = billingPeriod,
-        isSynced = false,
-        readingDate = System.currentTimeMillis(),
         ratePerCubicMeter = ratePerCubicMeter
     )
 }
@@ -78,18 +59,19 @@ fun MeterReading.toEntity(readingID: String = ""): MeterReadingEntity {
 fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String,isSyncedStatus: Boolean = false, localIdToUse: String? = null): MeterReadingEntity {
     return MeterReadingEntity(
         readingID = localIdToUse ?: this.readingID.ifEmpty { UUID.randomUUID().toString() },
-        meterSerial = meterSerialNumber,
+        meterSerialNumber = meterSerialNumber,
         consumerAccountNumber = consumerAccountNumber,
-        presentReading = presentReading.toDouble(),
-        previousReading = previousReading.toDouble(),
-        cubicMeterUsed = cubicMeterUsed.toDouble(),
+        presentReading = presentReading,
+        previousReading = previousReading,
+        cubicMeterUsed = cubicMeterUsed,
         amount = amount,
         meterLoan = consumer.meterloan,
         otherCharges = consumer.otherCharges,
         consumerName = consumerName,
-        serviceAddress = consumer.serviceAddress,
+        serviceAddress = this.serviceAddress,
         billingPeriod = billingPeriod,
         isSynced = false,
+        readByUserId = readByUserId,
         readingDate = readingDate.toDate().time,
         ratePerCubicMeter = ratePerCubicMeter.toDouble()
     )
@@ -99,14 +81,15 @@ fun MeterReadingEntity.toMeterReadingData(): MeterReadingData {
     return MeterReadingData(
         readingID = readingID,
         consumerName = consumerName,
-        meterSerialNumber = meterSerial,
+        meterSerialNumber = meterSerialNumber,
         consumerAccountNumber = consumerAccountNumber,
+        serviceAddress = serviceAddress,
         previousReading = previousReading.toInt(),
         presentReading = presentReading.toInt(),
         cubicMeterUsed = cubicMeterUsed.toInt(),
         amount = amount,
         readingDate = Timestamp(Date(readingDate)),
-        readByUserId = "",
-        ratePerCubicMeter = ratePerCubicMeter.toDouble()
+        readByUserId = readByUserId, // Use entity readByUserId
+        ratePerCubicMeter = ratePerCubicMeter
     )
 }

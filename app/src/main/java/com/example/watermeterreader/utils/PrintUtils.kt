@@ -42,11 +42,11 @@ import java.util.Date
 import java.util.Locale
 
 data class MeterReading(
-    val meterSerial: String,
+    val meterSerialNumber: String,
     val consumerAccountNumber: String,
-    val presentReading: Double,
-    val previousReading: Double,
-    val cubicMeterUsed: Double,
+    val previousReading: Int,
+    var presentReading: Int,
+    var cubicMeterUsed: Int,
     val amount: Double,
     val meterLoan: Double,
     val otherCharges: Double,
@@ -77,7 +77,6 @@ fun RequestBluetoothPermissions(
     ) { permissionsResult ->
         if (permissionsResult.all { it.value }) {
             onPermissionsGranted()
-        } else {
         }
     }
     LaunchedEffect(Unit) {
@@ -237,7 +236,7 @@ fun printReceipt(
                 append("[L]\n")
                 append("[C]<b><font size='normal'>BILLING DETAILS</font></b>\n")
                 append("[L]Billing Period:[R]<b>$billingPeriod</b>\n")
-                append("[L]Reading Date:[R]<b>${format.format(Date())}</b>\n")
+                append("[L]Reading Date:[R]<b>${format.format(meterReading.readingDate.toDate())}</b>\n")
                 append("[L]Due Date:[R]<b>${waterMeterDetails!!.billingPeriodTo}</b>\n")
                 append("[L]Basic Charge:[R]<b>${String.format("%.2f", meterReading.ratePerCubicMeter)}</b>\n")
                 append("[L]Meter Loan:[R]<b>${String.format("%.2f", consumer.meterloan)}PHP</b>\n")

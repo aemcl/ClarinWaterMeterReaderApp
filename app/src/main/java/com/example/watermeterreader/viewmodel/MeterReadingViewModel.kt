@@ -4,16 +4,21 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
+import com.example.watermeterreader.ReadingEventService
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.model.SyncNotification
+import com.example.watermeterreader.model.UserData
 import com.example.watermeterreader.model.WaterMeterDetailsData
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
 import com.example.watermeterreader.repository.NotificationRepository
 import com.example.watermeterreader.repository.UserRepository
+import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.Source
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 sealed class SaveReadingStatus {
@@ -29,17 +35,20 @@ sealed class SaveReadingStatus {
     data class Success(val reading: MeterReadingData) : SaveReadingStatus()
     data class Error(val message: String) : SaveReadingStatus()
 }
-enum class SortOrder{
+
+enum class SortOrder {
     LATEST_FIRST,
     OLDEST_FIRST
 }
+
 @HiltViewModel
 class MeterReadingViewModel @Inject constructor(
     private val meterReadingRepository: MeterReadingRepository,
     private val workManager: WorkManager,
     private val userRepository: UserRepository,
     private val notificationRepository: NotificationRepository,
-    private val consumerRepository: ConsumerRepository
+    private val consumerRepository: ConsumerRepository,
+    private val readingEventService: ReadingEventService
 ) : ViewModel() {
     private var currentConsumer: Consumer? = null
     private var currentWaterDetails: WaterMeterDetailsData? = null
@@ -59,6 +68,9 @@ class MeterReadingViewModel @Inject constructor(
     val historySortOrder: StateFlow<SortOrder> = _historySortOrder.asStateFlow()
     private val _notificationsSortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
     val notificationsSortOrder: StateFlow<SortOrder> = _notificationsSortOrder.asStateFlow()
+
+    private val _currentUserData = MutableStateFlow<UserData?>(null)
+    val currentUserData: StateFlow<UserData?> = _currentUserData.asStateFlow()
 
     val allMeterReadings: StateFlow<List<MeterReadingData>> =
         combine(_rawMeterReadings, _historySortOrder) { readings, sortOrder ->
@@ -90,7 +102,23 @@ class MeterReadingViewModel @Inject constructor(
             )
 
     init {
-        fetchReadingsBasedOnUserArea()
+        // Defer heavy fetching to explicit call
+        viewModelScope.launch(Dispatchers.IO) {
+            val userEmail = userRepository.getCurrentUserEmail()
+            if (userEmail != null) {
+                userRepository.fetchUserDataByEmail(userEmail).fold(
+                    onSuccess = { userData ->
+                        _currentUserData.value = userData // Store full UserData
+                        Log.d("MeterReadingVM", "Fetched user data, areaOffice: ${userData?.areaOffice}")
+                    },
+                    onFailure = { e ->
+                        Log.e("MeterReadingVM", "Failed to fetch user data", e)
+                    }
+                )
+            } else {
+                Log.w("MeterReadingVM", "No user email found, skipping user data fetch")
+            }
+        }
     }
 
     fun prepareForNewReading(consumer: Consumer, waterDetails: WaterMeterDetailsData) {
@@ -117,7 +145,7 @@ class MeterReadingViewModel @Inject constructor(
             return
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             if (_saveStatus.value == SaveReadingStatus.Loading) {
                 Log.w("MeterReadingVM", "recordNewReading: Already processing a reading, ignoring new request")
                 return@launch
@@ -151,13 +179,13 @@ class MeterReadingViewModel @Inject constructor(
                 consumerName = consumer.consumerName,
                 meterSerialNumber = consumer.meterSerialNumber,
                 consumerAccountNumber = consumer.consumerAccountNumber,
-                serviceAddress = consumer.serviceAddress,
+                serviceAddress = consumer.serviceAddress, // Set from consumer
                 previousReading = consumer.lastRecordedReading,
                 presentReading = presentReadingValue,
                 cubicMeterUsed = actualCubicMeterUsed,
                 amount = amount,
                 readingDate = Timestamp.now(),
-                readByUserId = actualUserId,
+                readByUserId = actualUserId, // Set from userRepository
                 ratePerCubicMeter = rate
             )
 
@@ -175,6 +203,8 @@ class MeterReadingViewModel @Inject constructor(
                         onSuccess = { updatedConsumer ->
                             if (updatedConsumer != null) {
                                 Log.d("MeterReadingVM", "Refreshed consumer ${consumer.consumerAccountNumber} with lastRecordedReading: ${updatedConsumer.lastRecordedReading}")
+                                // Notify ConsumerListViewModel of the new reading
+                                readingEventService.emitReadingSaved(consumer.consumerAccountNumber)
                             }
                         },
                         onFailure = { e ->
@@ -192,18 +222,13 @@ class MeterReadingViewModel @Inject constructor(
         }
     }
 
-    private fun fetchReadingsBasedOnUserArea() {
-        viewModelScope.launch {
+    private suspend fun fetchReadingsBasedOnUserArea() {
+        withContext(Dispatchers.IO) {
             _isLoading.value = true
             val currentUserEmail = userRepository.getCurrentUserEmail()
-            var userAreaOffice: String? = null
-            if (currentUserEmail != null) {
-                userRepository.fetchUserDataByEmail(currentUserEmail).fold(
-                    onSuccess = { userData -> userAreaOffice = userData?.areaOffice },
-                    onFailure = { Log.e("MeterReadingVM", "Failed to fetch user data to get area office.") }
-                )
-            }
-            val result = meterReadingRepository.getAllReadings(userAreaOffice)
+            val userAreaOffice = _currentUserData.value?.areaOffice // Use stored user data
+            val source = if (NetworkUtils.isNetworkAvailable(meterReadingRepository.context)) Source.DEFAULT else Source.CACHE
+            val result = meterReadingRepository.getAllReadings(userAreaOffice, source = source)
             result.fold(
                 onSuccess = { readings ->
                     _rawMeterReadings.value = readings
@@ -219,7 +244,7 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun fetchLatestReadingDetailsForConsumer(consumerAccountNumber: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             meterReadingRepository.getReadingsForConsumer(consumerAccountNumber).onSuccess { readings ->
                 _currentMeterReadingDetails.value = readings.firstOrNull()
                 // Refresh consumer data
@@ -241,11 +266,11 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun fetchReadingById(readingID: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             meterReadingRepository.getReadingById(readingID).onSuccess { reading ->
                 _currentMeterReadingDetails.value = reading
                 // Refresh consumer data
-                reading?.consumerAccountNumber?.let { accountNumber ->
+                reading.consumerAccountNumber.let { accountNumber ->
                     consumerRepository.refreshConsumerAfterSync(accountNumber).fold(
                         onSuccess = { updatedConsumer ->
                             if (updatedConsumer != null) {
@@ -265,10 +290,11 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun syncReadingsFromSettingsButton() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
-                val result = meterReadingRepository.syncLocalReadings()
+                val userAreaOffice = _currentUserData.value?.areaOffice ?: "default_area_office"
+                val result = meterReadingRepository.syncLocalReadings(userAreaOffice)
                 result.fold(
                     onSuccess = { (successfulFirestoreSyncs, failedFirestoreSyncs) ->
                         val totalAttemptedFirestore = successfulFirestoreSyncs + failedFirestoreSyncs
@@ -315,10 +341,11 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun forceSyncPendingReadings() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
-                val result = meterReadingRepository.syncLocalReadings()
+                val userAreaOffice = _currentUserData.value?.areaOffice ?: "default_area_office"
+                val result = meterReadingRepository.syncLocalReadings(userAreaOffice)
                 result.fold(
                     onSuccess = { (successfulCount, failedCount) ->
                         if (successfulCount > 0) {
@@ -358,7 +385,7 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     private fun addNotification(title: String, message: String, isSuccess: Boolean) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val currentUserId = userRepository.getCurrentUserId()
             if (currentUserId == null) {
                 Log.w("MeterReadingVM", "Cannot add notification, user not logged in.")
@@ -377,7 +404,7 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun markAllNotificationsAsRead() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             notificationRepository.markAllNotificationsAsReadForCurrentUserInDb()
         }
     }
@@ -401,7 +428,9 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun refreshMeterReadings() {
-        fetchReadingsBasedOnUserArea()
+        viewModelScope.launch(Dispatchers.IO) {
+            fetchReadingsBasedOnUserArea()
+        }
     }
 
     fun resetSaveStatus() {
@@ -409,7 +438,7 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun clearReadingsForCurrentUserInArea() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             val currentUserEmail = userRepository.getCurrentUserEmail()
 
@@ -420,61 +449,54 @@ class MeterReadingViewModel @Inject constructor(
                 return@launch
             }
 
-            userRepository.fetchUserDataByEmail(currentUserEmail).fold(
-                onSuccess = { userData ->
-                    val userIdToClear = userRepository.getCurrentUserId()
-                    val areaOfficeToClear = userData?.areaOffice
+            val userData = _currentUserData.value // Use stored user data
+            val userIdToClear = userRepository.getCurrentUserId()
+            val areaOfficeToClear = userData?.areaOffice
 
-                    if (userIdToClear == null || areaOfficeToClear.isNullOrBlank()) {
-                        Log.w("MeterReadingVM", "Cannot clear readings: User ID or Area Office is missing. UserID: $userIdToClear, Area: $areaOfficeToClear")
-                        addNotification("Clear Failed", "User data incomplete. Cannot clear readings.", false)
-                        _isLoading.value = false
-                        return@fold
-                    }
+            if (userIdToClear == null || areaOfficeToClear.isNullOrBlank()) {
+                Log.w("MeterReadingVM", "Cannot clear readings: User ID or Area Office is missing. UserID: $userIdToClear, Area: $areaOfficeToClear")
+                addNotification("Clear Failed", "User data incomplete. Cannot clear readings.", false)
+                _isLoading.value = false
+                return@launch
+            }
 
-                    val currentReadings = _rawMeterReadings.value
-                    Log.d("MeterReadingVM", "All readings before clear (count: ${currentReadings.size}):")
-                    currentReadings.forEach { reading ->
-                        Log.d("MeterReadingVM", "Reading: ID=${reading.readingID}, UserID=${reading.readByUserId}, Address=${reading.serviceAddress}")
-                    }
+            val currentReadings = _rawMeterReadings.value
+            Log.d("MeterReadingVM", "All readings before clear (count: ${currentReadings.size}):")
+            currentReadings.forEach { reading ->
+                Log.d("MeterReadingVM", "Reading: ID=${reading.readingID}, UserID=${reading.readByUserId}, Address=${reading.serviceAddress}")
+            }
 
-                    val readingsToClear = _rawMeterReadings.value.filter {
-                        it.serviceAddress.contains(areaOfficeToClear, ignoreCase = true) || it.serviceAddress.isEmpty()
-                    }
-                    Log.d("MeterReadingVM", "Readings to clear for User ID: $userIdToClear, Area: $areaOfficeToClear: ${readingsToClear.size}")
+            val readingsToClear = _rawMeterReadings.value.filter {
+                it.serviceAddress.contains(areaOfficeToClear, ignoreCase = true) || it.serviceAddress.isEmpty()
+            }
+            Log.d("MeterReadingVM", "Readings to clear for User ID: $userIdToClear, Area: $areaOfficeToClear: ${readingsToClear.size}")
 
-                    Log.d("MeterReadingVM", "Initiating clear readings for User ID: $userIdToClear in Area: $areaOfficeToClear")
-                    val result = meterReadingRepository.deleteReadingsForArea(userIdToClear, areaOfficeToClear)
-                    result.fold(
-                        onSuccess = {
-                            val deletedCount = meterReadingRepository.getDeletedCount()
-                            if (deletedCount > 0) {
-                                _rawMeterReadings.value = _rawMeterReadings.value.filterNot {
-                                    it.serviceAddress.contains(areaOfficeToClear, ignoreCase = true) || it.serviceAddress.isEmpty()
-                                }
-                                fetchReadingsBasedOnUserArea()
-                                addNotification(
-                                    "Readings Cleared",
-                                    "Successfully cleared $deletedCount readings in $areaOfficeToClear from this device.",
-                                    true
-                                )
-                            } else {
-                                Log.d("MeterReadingVM", "No readings found to clear for Area: $areaOfficeToClear")
-                            }
-                        },
-                        onFailure = { e ->
-                            Log.e("MeterReadingVM", "Failed to clear readings for Area: $areaOfficeToClear", e)
-                            addNotification(
-                                "Clear Failed",
-                                "Could not clear readings in $areaOfficeToClear: ${e.message}",
-                                false
-                            )
+            Log.d("MeterReadingVM", "Initiating clear readings for User ID: $userIdToClear in Area: $areaOfficeToClear")
+            val result = meterReadingRepository.deleteReadingsForArea(userIdToClear, areaOfficeToClear)
+            result.fold(
+                onSuccess = {
+                    val deletedCount = meterReadingRepository.getDeletedCount()
+                    if (deletedCount > 0) {
+                        _rawMeterReadings.value = _rawMeterReadings.value.filterNot {
+                            it.serviceAddress.contains(areaOfficeToClear, ignoreCase = true) || it.serviceAddress.isEmpty()
                         }
-                    )
+                        fetchReadingsBasedOnUserArea()
+                        addNotification(
+                            "Readings Cleared",
+                            "Successfully cleared $deletedCount readings in $areaOfficeToClear from this device.",
+                            true
+                        )
+                    } else {
+                        Log.d("MeterReadingVM", "No readings found to clear for Area: $areaOfficeToClear")
+                    }
                 },
                 onFailure = { e ->
-                    Log.e("MeterReadingVM", "Failed to fetch user data for clearing readings.", e)
-                    addNotification("Clear Failed", "Could not fetch user data to clear readings.", false)
+                    Log.e("MeterReadingVM", "Failed to clear readings for Area: $areaOfficeToClear", e)
+                    addNotification(
+                        "Clear Failed",
+                        "Could not clear readings in $areaOfficeToClear: ${e.message}",
+                        false
+                    )
                 }
             )
             _isLoading.value = false
@@ -482,7 +504,7 @@ class MeterReadingViewModel @Inject constructor(
     }
 
     fun clearAllNotifications() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             notificationRepository.clearAllNotificationsForCurrentUserFromDb()
         }
     }

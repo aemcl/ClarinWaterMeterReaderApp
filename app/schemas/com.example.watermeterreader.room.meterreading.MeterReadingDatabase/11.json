@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "a644066246fdc3d51a7f9cb599d9d02d",
+    "identityHash": "51422d861113a4e93be932c1b09d6b44",
     "entities": [
       {
         "tableName": "meter_readings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`readingID` TEXT NOT NULL, `meterSerial` TEXT NOT NULL, `consumerAccountNumber` TEXT NOT NULL, `presentReading` REAL NOT NULL, `previousReading` REAL NOT NULL, `cubicMeterUsed` REAL NOT NULL, `amount` REAL NOT NULL, `meterLoan` REAL NOT NULL, `otherCharges` REAL NOT NULL, `consumerName` TEXT NOT NULL, `serviceAddress` TEXT NOT NULL, `billingPeriod` TEXT NOT NULL, `isSynced` INTEGER NOT NULL, `readByUserId` TEXT NOT NULL, `readingDate` INTEGER NOT NULL, `ratePerCubicMeter` REAL NOT NULL, PRIMARY KEY(`readingID`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`readingID` TEXT NOT NULL, `meterSerialNumber` TEXT NOT NULL, `consumerAccountNumber` TEXT NOT NULL, `presentReading` INTEGER NOT NULL, `previousReading` INTEGER NOT NULL, `cubicMeterUsed` INTEGER NOT NULL, `amount` REAL NOT NULL, `meterLoan` REAL NOT NULL, `otherCharges` REAL NOT NULL, `consumerName` TEXT NOT NULL, `serviceAddress` TEXT NOT NULL, `billingPeriod` TEXT NOT NULL, `isSynced` INTEGER NOT NULL, `readByUserId` TEXT NOT NULL, `readingDate` INTEGER NOT NULL, `ratePerCubicMeter` REAL NOT NULL, PRIMARY KEY(`readingID`))",
         "fields": [
           {
             "fieldPath": "readingID",
@@ -15,8 +15,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "meterSerial",
-            "columnName": "meterSerial",
+            "fieldPath": "meterSerialNumber",
+            "columnName": "meterSerialNumber",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -29,19 +29,19 @@
           {
             "fieldPath": "presentReading",
             "columnName": "presentReading",
-            "affinity": "REAL",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "previousReading",
             "columnName": "previousReading",
-            "affinity": "REAL",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "cubicMeterUsed",
             "columnName": "cubicMeterUsed",
-            "affinity": "REAL",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -311,7 +311,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a644066246fdc3d51a7f9cb599d9d02d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '51422d861113a4e93be932c1b09d6b44')"
     ]
   }
 }

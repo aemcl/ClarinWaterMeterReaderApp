@@ -32,8 +32,8 @@ interface MeterReadingDao {
     @Query("SELECT * FROM meter_readings LIMIT :limit OFFSET :offset")
     fun getAllReadings(limit: Int = 50, offset: Int = 0): Flow<List<MeterReadingEntity>>
 
-    @Query("UPDATE meter_readings SET isSynced = 1, readingID = :firestoreId WHERE meterSerial = :meterSerial")
-    suspend fun markReadingAsSynced(meterSerial: String, firestoreId: String)
+    @Query("UPDATE meter_readings SET isSynced = 1, readingID = :firestoreId WHERE meterSerialNumber = :meterSerialNumber")
+    suspend fun markReadingAsSynced(meterSerialNumber: String, firestoreId: String)
 
     @Query("DELETE FROM meter_readings WHERE LOWER(serviceAddress) LIKE '%' || LOWER(:areaOffice) || '%' OR serviceAddress = ''")
     suspend fun deleteReadingsByArea(areaOffice: String): Int

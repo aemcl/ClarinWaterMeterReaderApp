@@ -4,6 +4,7 @@ package com.example.watermeterreader.modules
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
+import com.example.watermeterreader.ReadingEventService
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
 import com.example.watermeterreader.repository.UserRepository
@@ -26,7 +27,7 @@ import javax.inject.Singleton
 object AppModules {
     @Provides
     @Singleton
-    fun provideContext(@ApplicationContext context: Context): Context{
+    fun provideContext(@ApplicationContext context: Context): Context {
         return context
     }
 
@@ -38,10 +39,11 @@ object AppModules {
 
     @Provides
     @Singleton
-    fun provideFirestore(): FirebaseFirestore{
+    fun provideFirestore(): FirebaseFirestore {
         val firestore = FirebaseFirestore.getInstance()
         val settings = FirebaseFirestoreSettings.Builder()
-            .setPersistenceEnabled(true) // Enable offline persistence
+            .setPersistenceEnabled(true)
+            .setCacheSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED) // Optimize cache size
             .build()
         firestore.firestoreSettings = settings
         return firestore
@@ -57,6 +59,7 @@ object AppModules {
     ): ConsumerRepository {
         return ConsumerRepository(db, context, consumerDao, userRepository)
     }
+
     @Provides
     @Singleton
     fun provideMeterReadingRepository(
@@ -79,10 +82,12 @@ object AppModules {
             .fallbackToDestructiveMigration(false)
             .build()
     }
+
     @Provides
     fun provideMeterReadingDao(database: MeterReadingDatabase): MeterReadingDao {
         return database.meterReadingDao()
     }
+
     @Provides
     fun provideConsumerDao(database: MeterReadingDatabase): ConsumerDao {
         return database.consumerDao()
@@ -99,4 +104,11 @@ object AppModules {
     fun provideNotificationDao(database: MeterReadingDatabase): SyncNotificationDao {
         return database.syncNotificationDao()
     }
+
+    @Provides
+    @Singleton
+    fun provideReadingEventService(): ReadingEventService {
+        return ReadingEventService()
+    }
+
 }
