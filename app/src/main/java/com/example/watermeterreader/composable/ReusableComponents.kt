@@ -557,3 +557,37 @@ fun ImagePreviewOverlay(
         }
     }
 }
+
+
+@Composable
+fun SupportFormat(
+    title:  String,
+    question:  String,
+    content: String
+) {
+    Column {
+        if (title.isNotEmpty()) {
+            Text(
+                text = title,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Left,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        if (question.isNotEmpty()) {
+            Text(
+                text = question,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+        }
+        Text(
+            text = content,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Normal,
+            lineHeight = 20.sp
+        )
+    }
+}

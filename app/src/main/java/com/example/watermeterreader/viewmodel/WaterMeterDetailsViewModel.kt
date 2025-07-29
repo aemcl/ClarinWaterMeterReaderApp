@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.WaterMeterDetailsData
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,11 +38,10 @@ class WaterMeterDetailsViewModel @Inject constructor(
             try {
                 val documentSnapshot = db.collection("waterMeterDetails")
                     .document("VGidpT3dQEvPJmOw3U5n")
-                    .get()
+                    .get(Source.CACHE)
                     .await()
                 val details = if (documentSnapshot.exists()) {
-                    val firestoreData = documentSnapshot.toObject(WaterMeterDetailsData::class.java)
-                    firestoreData?.copy(billingPeriodFrom = Timestamp.now())
+                    documentSnapshot.toObject(WaterMeterDetailsData::class.java)
                 } else {
                     WaterMeterDetailsData(
                         billingPeriodFrom = Timestamp.now(),

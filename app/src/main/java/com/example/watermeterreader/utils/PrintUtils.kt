@@ -6,8 +6,11 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -40,6 +43,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.core.net.toUri
 
 data class MeterReading(
     val meterSerialNumber: String,
@@ -125,10 +129,23 @@ fun PrinterSelectionScreen(
         AlertDialog(
             onDismissRequest = { permissionError = null },
             title = { Text("Permission Error") },
-            text = { Text(permissionError ?: "Unknown permission error") },
+            text = { Text(
+                permissionError + "\nPlease grant Bluetooth permissions in app settings or enable Bluetooth."
+            ) },
             confirmButton = {
+                TextButton(onClick = {
+                    permissionError = null
+                    // Optionally, open app settings
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    intent.data = "package:${context.packageName}".toUri()
+                    context.startActivity(intent)
+                }) {
+                    Text("Open Settings")
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { permissionError = null }) {
-                    Text("OK")
+                    Text("Cancel")
                 }
             }
         )
@@ -210,10 +227,15 @@ fun printReceipt(
                 "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
                         "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
             } ?: "N/A"
+            val logo = ContextCompat.getDrawable(context, R.drawable.logo)
+            if (logo == null) {
+                onResult(false, "Logo resource not found")
+                return@launch
+            }
             // TODO: Customize receipt content here
             val receiptText = buildString {
                 append("[L]<img>")
-                append(PrinterTextParserImg.bitmapToHexadecimalString(printer, context.resources.getDrawable(R.drawable.logo)))
+                append(PrinterTextParserImg.bitmapToHexadecimalString(printer, logo))
                 append("</img>")
                 append("[C]<font size='normal'>Republic of the Philippines</font></b>\n")
                 append("[C]<font size='normal'>Province of Bohol</font></b>\n")
@@ -237,7 +259,7 @@ fun printReceipt(
                 append("[C]<b><font size='normal'>BILLING DETAILS</font></b>\n")
                 append("[L]Billing Period:[R]<b>$billingPeriod</b>\n")
                 append("[L]Reading Date:[R]<b>${format.format(meterReading.readingDate.toDate())}</b>\n")
-                append("[L]Due Date:[R]<b>${waterMeterDetails!!.billingPeriodTo}</b>\n")
+                append("[L]Due Date:[R]<b>${waterMeterDetails?.billingPeriodTo ?: "N/A"}</b>\n")
                 append("[L]Basic Charge:[R]<b>${String.format("%.2f", meterReading.ratePerCubicMeter)}</b>\n")
                 append("[L]Meter Loan:[R]<b>${String.format("%.2f", consumer.meterloan)}PHP</b>\n")
                 append("[L]Other Charges:[R]<b>${String.format("%.2f", consumer.otherCharges)}PHP</b>\n")

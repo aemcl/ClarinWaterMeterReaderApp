@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.google.gms.google.services)
+    id("com.google.gms.google-services")
     id("com.google.dagger.hilt.android")
     id("androidx.room")
     id("com.google.devtools.ksp")
@@ -84,8 +84,9 @@ dependencies {
 
     // Import the BoM for the Firebase platform
     implementation (platform(libs.firebase.bom))
-    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
-    implementation("com.google.firebase:firebase-auth-ktx")
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
+//    implementation("com.google.firebase:firebase-auth-ktx")
+    implementation("com.google.firebase:firebase-analytics")
     implementation (libs.google.firebase.auth)
     implementation (libs.google.firebase.firestore)
     implementation (libs.firebase.firestore.ktx)
