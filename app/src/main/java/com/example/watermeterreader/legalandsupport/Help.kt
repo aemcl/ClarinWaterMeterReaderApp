@@ -40,10 +40,10 @@ fun HelpCenter(navController: NavController) {
         listOf(
             SupportItem(
                 title = "Getting Started",
-                question = "How do I install the Water Meter Reader App?",
-                content = "\u2022 Download the Water Meter Reader App from the Apple App Store or Google Play Store.\n" +
-                        "\u2022 Follow the on-screen instructions to install and open the app.\n" +
-                        "\u2022 Sign up with your email or log in if you already have an account."
+                question = "How do I open the Water Meter Reader App?",
+                content = "\u2022 Click \"Continue button to proceed to log in account\" \n" +
+                        "\u2022 Log in with your email and password\n" +
+                        "\u2022 Click the \"Log in\" button to proceed to the main screen"
             ),
             SupportItem(
                 question = "How do I add a water meter reading?",

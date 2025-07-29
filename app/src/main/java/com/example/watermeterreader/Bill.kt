@@ -36,14 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
+import com.dantsu.escposprinter.textparser.PrinterTextParserImg
 import com.example.watermeterreader.composable.DetailItem
 import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.utils.PrinterSelectionScreen
@@ -54,8 +57,8 @@ import com.example.watermeterreader.viewmodel.UserViewModel
 import com.example.watermeterreader.viewmodel.WaterMeterDetailsViewModel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
-
 @SuppressLint("DefaultLocale")
 @Composable
 fun Bill(
@@ -79,7 +82,63 @@ fun Bill(
     var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) }
     var selectedPrinter by remember { mutableStateOf<BluetoothConnection?>(null) }
     var showPrinterSelection by remember { mutableStateOf(false) }
+    var showPrintPreview by remember { mutableStateOf(false) }
+    var printPreviewText by remember { mutableStateOf("") }
     val context = LocalContext.current
+    // Function to generate preview text (same as in printReceipt but without printer-specific tags)
+    @SuppressLint("SimpleDateFormat")
+    fun generatePrintPreviewText(): String {
+        return buildString {
+            val format = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val billingPeriod = waterMeterDetails?.let {
+                "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
+                        "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
+            } ?: "N/A"
+            append("Republic of the Philippines\n")
+            append("Province of Bohol\n")
+            append("MUNICIPALITY OF CLARIN\n")
+            append("\n")
+            append("CLARIN WATERWORKS SYSTEM\n")
+            append("--------------------------------\n")
+            append("WATER READING AND BILLING\n")
+            append("SERVICE INFORMATION\n")
+            append("Account Number: ${consumer?.consumerAccountNumber ?: "N/A"}\n")
+            append("Consumer Name: ${consumer?.consumerName ?: "N/A"}\n")
+            append("Service Address: ${consumer?.serviceAddress ?: "N/A"}\n")
+            append("Consumer Type: ${consumer?.consumerType ?: "N/A"}\n")
+            append("\n")
+            append("METERING INFORMATION\n")
+            append("Meter Serial Number: ${consumer?.meterSerialNumber ?: "N/A"}\n")
+            append("Present Reading: ${meterReading?.presentReading ?: "N/A"}\n")
+            append("Previous Reading: ${meterReading?.previousReading ?: "N/A"}\n")
+            append("Cubic Meter Used: ${meterReading?.cubicMeterUsed ?: "N/A"}\n")
+            append("\n")
+            append("BILLING DETAILS\n")
+            append("Billing Period: $billingPeriod\n")
+            append("Reading Date: ${meterReading?.readingDate?.toDate()?.let { format.format(it) } ?: "N/A"}\n")
+            append("Due Date: ${waterMeterDetails?.billingPeriodTo?.toDate()?.let { format.format(it) } ?: "N/A"}\n")
+            append("Basic Charge: ${meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A"}\n")
+            append("Meter Loan: ${consumer?.meterloan?.formatAsCurrency() ?: "N/A"}\n")
+            append("Other Charges: ${consumer?.otherCharges?.formatAsCurrency() ?: "N/A"}\n")
+            append("\n")
+            append("Current Amount Due: ${meterReading?.amount?.formatAsCurrency() ?: "₱0.00"}\n")
+            append("================================\n")
+            append("\n")
+            append("Meter Reader: ${userData?.name ?: "N/A"}\n")
+            append("Bill Received: ${format.format(Date())}\n")
+            append("No: ${meterReading?.readingID ?: "N/A"}\n")
+            append("Date Received: ${format.format(Date())}\n")
+            append("\n")
+            append("================================\n")
+            append("Reminders:\n")
+            append("1. Please examine the bill carefully, if no complaint is made within 3 days after receipt, the bill is considered true and correct.\n")
+            append("2. Payments must be received not later than the due date to avoid late payment fees and disconnection notices.\n")
+            append("\n")
+            append("================================\n")
+//            append("Barcode: ${consumer?.consumerAccountNumber ?: "N/A"}\n")
+//            append("QR Code: https://yourwatercompany.com/\n")
+        }
+    }
 
     LaunchedEffect(readingID) {
         if (readingID.isBlank()) {
@@ -226,7 +285,11 @@ fun Bill(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = { showPrinterSelection = true },
+                        onClick = {
+                            // Generate and show print preview
+                            printPreviewText = generatePrintPreviewText()
+                            showPrintPreview = true
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = consumer != null && meterReading != null
                     ) {
@@ -245,6 +308,40 @@ fun Bill(
                 }
             }
         }
+        // Print Preview Dialog
+        if (showPrintPreview) {
+            AlertDialog(
+                onDismissRequest = { showPrintPreview = false },
+                title = { Text("Print Preview") },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = printPreviewText,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showPrintPreview = false
+                        showPrinterSelection = true
+                    }) {
+                        Text("Print")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPrintPreview = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+        // Print Status Dialog
         if (showPrintDialog) {
             AlertDialog(
                 onDismissRequest = { showPrintDialog = false },
@@ -257,6 +354,7 @@ fun Bill(
                 }
             )
         }
+        // Printer Selection Dialog
         if (showPrinterSelection) {
             PrinterSelectionScreen { printer ->
                 selectedPrinter = printer
