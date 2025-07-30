@@ -40,7 +40,6 @@ fun AppNavigation(
     val authState by authViewModel.authState.observeAsState()
     var arePermissionsGranted by remember { mutableStateOf(false) }
 
-    // Request Bluetooth permissions at app startup
     RequestBluetoothPermissions {
         arePermissionsGranted = true
     }

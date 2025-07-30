@@ -45,7 +45,6 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
             }
         }
     }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -97,8 +96,7 @@ fun WelcomePage(navController: NavController, authViewModel: AuthViewModel) {
         HypertextLink(navController)
     }
 }
-
-
+//for clickable Terms of Service and Privacy Policy
 @Composable
 fun HypertextLink(navController: NavController){
     Column(
@@ -117,9 +115,9 @@ fun HypertextLink(navController: NavController){
                 textAlign = TextAlign.Center,
                 modifier = Modifier.clickable{ navController.navigate(Routes.termsofservice)}
             )
-            Text(text = "and ", textAlign = TextAlign.Center)
+            Text(text = "and", textAlign = TextAlign.Center)
             Text(
-                text = "Privacy Policy ",
+                text = " Privacy Policy ",
                 color = Color(0xff0BAD4A),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.clickable{ navController.navigate(Routes.privacypolicy)}

@@ -1,6 +1,6 @@
 @file:Suppress("DEPRECATION")
-
 package com.example.watermeterreader.utils
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -8,7 +8,6 @@ import android.bluetooth.BluetoothClass
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,12 +26,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.dantsu.escposprinter.EscPosCharsetEncoding
 import com.dantsu.escposprinter.EscPosPrinter
 import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
 import com.dantsu.escposprinter.connection.bluetooth.BluetoothPrintersConnections
 import com.dantsu.escposprinter.textparser.PrinterTextParserImg
 import com.example.watermeterreader.R
+import com.example.watermeterreader.formatAsCurrency
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.model.UserData
@@ -43,7 +44,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.core.net.toUri
 
 data class MeterReading(
     val meterSerialNumber: String,
@@ -83,6 +83,7 @@ fun RequestBluetoothPermissions(
             onPermissionsGranted()
         }
     }
+
     LaunchedEffect(Unit) {
         val allPermissionsGranted = permissions.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -130,7 +131,7 @@ fun PrinterSelectionScreen(
             onDismissRequest = { permissionError = null },
             title = { Text("Permission Error") },
             text = { Text(
-                permissionError + "\nPlease grant Bluetooth permissions in app settings or enable Bluetooth."
+                "$permissionError\nPlease grant Bluetooth permissions in app settings or enable Bluetooth."
             ) },
             confirmButton = {
                 TextButton(onClick = {
@@ -222,7 +223,7 @@ fun printReceipt(
                 32,  // Characters per line
                 EscPosCharsetEncoding("windows-1252", 16)
             )
-            val format = SimpleDateFormat("yyyy-MM-dd 'at' HH:mm:ss", Locale.getDefault())
+            val format = SimpleDateFormat("MMMM dd, yyyy 'at' HH:mm", Locale.getDefault())
             val billingPeriod = waterMeterDetails?.let {
                 "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
                         "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
@@ -352,5 +353,63 @@ class BluetoothPrintersConnections : BluetoothConnections() {
             }
         }
         return printersTmp.toTypedArray()
+    }
+}
+
+@SuppressLint("SimpleDateFormat")
+fun generatePrintPreviewText(
+    consumer: Consumer,
+    meterReading: MeterReadingData,
+    waterMeterDetails: WaterMeterDetailsData?,
+    userData: UserData
+): String {
+    return buildString {
+        val format = SimpleDateFormat("MMMM dd, yyyy 'at' HH:mm", Locale.getDefault())
+        val billingPeriod = waterMeterDetails?.let {
+            "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
+                    "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
+        } ?: "N/A"
+        append("Republic of the Philippines\n")
+        append("Province of Bohol\n")
+        append("MUNICIPALITY OF CLARIN\n")
+        append("\n")
+        append("CLARIN WATERWORKS SYSTEM\n")
+        append("--------------------------------\n")
+        append("WATER READING AND BILLING\n")
+        append("\n")
+        append("SERVICE INFORMATION\n")
+        append("Account Number: ${consumer.consumerAccountNumber}\n")
+        append("Consumer Name: ${consumer.consumerName}\n")
+        append("Service Address: ${consumer.serviceAddress}\n")
+        append("Consumer Type: ${consumer.consumerType}\n")
+        append("\n")
+        append("METERING INFORMATION\n")
+        append("Meter Serial Number: ${consumer.meterSerialNumber}\n")
+        append("Present Reading: ${meterReading.presentReading}\n")
+        append("Previous Reading: ${meterReading.previousReading}\n")
+        append("Cubic Meter Used: ${meterReading.cubicMeterUsed}\n")
+        append("\n")
+        append("BILLING DETAILS\n")
+        append("Billing Period: \n$billingPeriod\n")
+        append("Reading Date: ${meterReading.readingDate.toDate().let { format.format(it) } ?: "N/A"}\n")
+        append("Due Date: ${waterMeterDetails?.billingPeriodTo?.toDate()?.let { format.format(it) } ?: "N/A"}\n")
+        append("Basic Charge: ${meterReading.ratePerCubicMeter.formatAsCurrency()}\n")
+        append("Meter Loan: ${consumer.meterloan.formatAsCurrency()}\n")
+        append("Other Charges: ${consumer.otherCharges.formatAsCurrency()}\n")
+        append("\n")
+        append("Current Amount Due: ${meterReading.amount.formatAsCurrency()}\n")
+        append("================================\n")
+        append("\n")
+        append("Meter Reader: ${userData.name}\n")
+        append("Bill Received: ${format.format(Date())}\n")
+        append("No: ${meterReading.readingID}\n")
+        append("Date Received: ${format.format(Date())}\n")
+        append("\n")
+        append("================================\n")
+        append("Reminders:\n")
+        append("1. Please examine the bill carefully, if no complaint is made within 3 days after receipt, the bill is considered true and correct.\n")
+        append("2. Payments must be received not later than the due date to avoid late payment fees and disconnection notices.\n")
+        append("\n")
+        append("================================\n")
     }
 }

@@ -317,7 +317,7 @@ fun AppNavigationBar(
                         badge = {
                             if (navItem.badgeCount > 0) {
                                 Badge(
-                                    containerColor = MaterialTheme.colorScheme.error, // Customize badge color
+                                    containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 ) {
                                     Text(text = navItem.badgeCount.toString())
@@ -328,7 +328,7 @@ fun AppNavigationBar(
                         Icon(
                             imageVector = navItem.icon,
                             contentDescription = navItem.label,
-                            tint = if (selectedIndex == index) selectedItemColor else unselectedItemColor // Dynamic icon color
+                            tint = if (selectedIndex == index) selectedItemColor else unselectedItemColor
                         )
                     }
                 },

@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +52,7 @@ fun ForgotPassword(
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
     var userEmail by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
     val context = LocalContext.current
     val passwordResetState by authViewModel.passwordResetState.observeAsState()
     var showNoEmailAppDialog by remember { mutableStateOf(false) }
@@ -154,7 +156,7 @@ fun ForgotPassword(
             )
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Enter the email address associated with your account. We'll help you request a password reset from the administrator.",
+                text = "Enter your name and email address associated with your account. We'll help you request a password reset from the administrator.",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
                 color = Color.Gray,
@@ -166,8 +168,20 @@ fun ForgotPassword(
             OutlinedTextField(
                 value = userEmail,
                 onValueChange = { userEmail = it },
-                label = { Text("Your Email Address") },
+                label = { Text("Email Address") },
                 leadingIcon = { Icon(Icons.Filled.Email, contentDescription = "Email Icon") },
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = KeyboardType.Email
+                )
+            )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name") },
+                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = "Name Icon") },
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 singleLine = true,
@@ -179,7 +193,7 @@ fun ForgotPassword(
             Button(
                 onClick = {
                     if (!showNoEmailAppDialog) {
-                        authViewModel.requestPasswordReset(userEmail, context)
+                        authViewModel.requestPasswordReset(userEmail, name, context)
                     }
                 },
                 enabled = passwordResetState != PasswordResetState.Loading && !showNoEmailAppDialog,

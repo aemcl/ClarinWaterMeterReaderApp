@@ -39,15 +39,6 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-//        // Check Google Play Services availability
-//        val googleApiAvailability = GoogleApiAvailability.getInstance()
-//        val resultCode = googleApiAvailability.isGooglePlayServicesAvailable(this)
-//        if (resultCode != ConnectionResult.SUCCESS) {
-//            Log.e("WaterMeterReaderApp", "Google Play Services unavailable: $resultCode")
-//            // Optionally notify user or fallback to offline mode
-//            return
-//        }
-// Pre-cache data
         CoroutineScope(Dispatchers.IO).launch {
             // Fetch user’s area office first
             val userEmail = userRepository.getCurrentUserEmail()
@@ -57,12 +48,10 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
             } else {
                 "default_area_office"
             }
-
-            // Use cache if offline, server if online
+            //checks internet connection and caches data
             val source = if (NetworkUtils.isNetworkAvailable(this@WaterMeterReaderApp)) Source.DEFAULT else Source.CACHE
             Log.d("WaterMeterReaderApp", "Pre-caching data with source: $source for area: $areaOffice")
 
-            // Cache consumers
             consumerRepository.searchConsumersByQuery("", areaOffice).onSuccess { consumers ->
                 if (source == Source.DEFAULT) {
                     consumers.forEach { consumerRepository.consumerDao.insert(it.toEntity()) }
@@ -72,7 +61,6 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
                 Log.e("WaterMeterReaderApp", "Error caching consumers", e)
             }
 
-            // Cache meter readings
             meterReadingRepository.getAllReadings(areaOffice).onSuccess { readings ->
                 if (source == Source.DEFAULT) {
                     readings.forEach { reading ->

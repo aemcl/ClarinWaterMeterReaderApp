@@ -35,12 +35,10 @@ sealed class SaveReadingStatus {
     data class Success(val reading: MeterReadingData) : SaveReadingStatus()
     data class Error(val message: String) : SaveReadingStatus()
 }
-
 enum class SortOrder {
     LATEST_FIRST,
     OLDEST_FIRST
 }
-
 @HiltViewModel
 class MeterReadingViewModel @Inject constructor(
     private val meterReadingRepository: MeterReadingRepository,
@@ -102,13 +100,12 @@ class MeterReadingViewModel @Inject constructor(
             )
 
     init {
-        // Defer heavy fetching to explicit call
         viewModelScope.launch(Dispatchers.IO) {
             val userEmail = userRepository.getCurrentUserEmail()
             if (userEmail != null) {
                 userRepository.fetchUserDataByEmail(userEmail).fold(
                     onSuccess = { userData ->
-                        _currentUserData.value = userData // Store full UserData
+                        _currentUserData.value = userData
                         Log.d("MeterReadingVM", "Fetched user data, areaOffice: ${userData?.areaOffice}")
                     },
                     onFailure = { e ->
@@ -179,13 +176,13 @@ class MeterReadingViewModel @Inject constructor(
                 consumerName = consumer.consumerName,
                 meterSerialNumber = consumer.meterSerialNumber,
                 consumerAccountNumber = consumer.consumerAccountNumber,
-                serviceAddress = consumer.serviceAddress, // Set from consumer
+                serviceAddress = consumer.serviceAddress,
                 previousReading = consumer.lastRecordedReading,
                 presentReading = presentReadingValue,
                 cubicMeterUsed = actualCubicMeterUsed,
                 amount = amount,
                 readingDate = Timestamp.now(),
-                readByUserId = actualUserId, // Set from userRepository
+                readByUserId = actualUserId,
                 ratePerCubicMeter = rate
             )
 
@@ -226,7 +223,7 @@ class MeterReadingViewModel @Inject constructor(
         withContext(Dispatchers.IO) {
             _isLoading.value = true
             val currentUserEmail = userRepository.getCurrentUserEmail()
-            val userAreaOffice = _currentUserData.value?.areaOffice // Use stored user data
+            val userAreaOffice = _currentUserData.value?.areaOffice
             val source = if (NetworkUtils.isNetworkAvailable(meterReadingRepository.context)) Source.DEFAULT else Source.CACHE
             val result = meterReadingRepository.getAllReadings(userAreaOffice, source = source)
             result.fold(
@@ -247,7 +244,7 @@ class MeterReadingViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             meterReadingRepository.getReadingsForConsumer(consumerAccountNumber).onSuccess { readings ->
                 _currentMeterReadingDetails.value = readings.firstOrNull()
-                // Refresh consumer data
+
                 consumerRepository.refreshConsumerAfterSync(consumerAccountNumber).fold(
                     onSuccess = { updatedConsumer ->
                         if (updatedConsumer != null) {
@@ -351,7 +348,7 @@ class MeterReadingViewModel @Inject constructor(
                         if (successfulCount > 0) {
                             addNotification("Sync Complete", "$successfulCount readings were successfully synced.", true)
                             refreshMeterReadings()
-                            // Refresh consumer data for all synced readings
+
                             val unsyncedReadings = meterReadingRepository.getUnsyncedReadingsList()
                             unsyncedReadings.forEach { reading ->
                                 consumerRepository.refreshConsumerAfterSync(reading.consumerAccountNumber).fold(

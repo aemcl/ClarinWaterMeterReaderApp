@@ -60,7 +60,6 @@ class UserRepository @Inject constructor(
             return Result.failure(IllegalArgumentException("Email cannot be blank"))
         }
 
-        // Check cache first
         _userData.value?.let { cachedUser ->
             if (cachedUser.email == email) {
                 Log.d("UserRepository", "Returning cached user data for email: $email")
@@ -73,7 +72,7 @@ class UserRepository @Inject constructor(
             val querySnapshot = db.collection(FirestoreUserCollection.USERS)
                 .whereEqualTo("email", email)
                 .limit(1)
-                .get(Source.DEFAULT) // Use cache if offline
+                .get(Source.DEFAULT)
                 .await()
             if (!querySnapshot.isEmpty) {
                 val documentSnapshot = querySnapshot.documents[0]
@@ -127,7 +126,11 @@ class UserRepository @Inject constructor(
         }
     }
 
-    suspend fun sendPasswordResetRequest(userEmail: String, context: Context): Result<Unit> {
+    suspend fun sendPasswordResetRequest(
+        userEmail: String,
+        name: String,
+        context: Context
+    ): Result<Unit> {
         if (userEmail.isBlank()) {
             return Result.failure(IllegalArgumentException("User email cannot be blank"))
         }
@@ -140,16 +143,20 @@ class UserRepository @Inject constructor(
             return Result.failure(Exception("Admin email not found or is blank"))
         }
         return try {
-            val subject = "Password Reset Request for $userEmail"
+            val subject = "Password Reset Request for $name's Water Meter Reader Account"
             val message = """
-                Hello Admin,
+                Dear Administrator,
 
-                The user with email address $userEmail has requested a password reset for their Water Meter Reader account.
-
-                Please assist them with the password recovery process.
-
-                Thank you,
-                Water Meter Reader System
+                This message is to inform you that a password reset request has been initiated for a Water Meter Reader account.
+            
+                Account Email: $userEmail
+                Registered User Name: $name
+            
+                We kindly request your assistance in guiding the user through the password recovery procedures.
+            
+                Sincerely,
+                $name
+                Water Meter Reader
             """.trimIndent()
 
             val intent = Intent(Intent.ACTION_SENDTO).apply {

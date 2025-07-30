@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
 import com.example.watermeterreader.composable.DetailItem
 import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.utils.PrinterSelectionScreen
+import com.example.watermeterreader.utils.generatePrintPreviewText
 import com.example.watermeterreader.utils.printReceipt
 import com.example.watermeterreader.viewmodel.ConsumerViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
@@ -74,13 +76,16 @@ fun MeterReadingDetails(
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+
     var selectedPrinter by remember { mutableStateOf<BluetoothConnection?>(null) }
     var showPrinterSelection by remember { mutableStateOf(false) }
     var showPrintDialog by remember { mutableStateOf(false) }
     var printStatusMessage by remember { mutableStateOf("") }
     var isPrintingSuccess by remember { mutableStateOf<Boolean?>(null) }
-    val context = LocalContext.current
-    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+    var showPrintPreview by remember { mutableStateOf(false) }
+    var printPreviewText by remember { mutableStateOf("") }
 
     LaunchedEffect(readingID) {
         if (readingID.isBlank()) {
@@ -184,8 +189,7 @@ fun MeterReadingDetails(
                     DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A")
                     DetailItem("Billing Period", waterMeterDetails?.let {
                         "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
-                                "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
-                    } ?: "N/A")
+                                "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}" } ?: "N/A")
                     Spacer(modifier = Modifier.height(8.dp))
                     DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")
                     DetailItem("Other Charges:", "₱${String.format("%.2f", consumer?.otherCharges ?: 0.0)}")
@@ -229,7 +233,15 @@ fun MeterReadingDetails(
                             Text("See Bill", fontSize = 20.sp)
                         }
                         Button(
-                            onClick = { showPrinterSelection = true },
+                            onClick = {
+                                printPreviewText = generatePrintPreviewText(
+                                    consumer = consumer!!,
+                                    meterReading = meterReading!!,
+                                    waterMeterDetails = waterMeterDetails,
+                                    userData = userData!!,
+                                )
+                                showPrintPreview = true
+                            },
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                             enabled = consumer != null && meterReading != null
                         ) {
@@ -249,6 +261,39 @@ fun MeterReadingDetails(
                     }
                 }
             }
+        }
+        // Print Preview Dialog
+        if (showPrintPreview) {
+            AlertDialog(
+                onDismissRequest = { showPrintPreview = false },
+                title = { Text("Print Preview") },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = printPreviewText,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showPrintPreview = false
+                        showPrinterSelection = true
+                    }) {
+                        Text("Print")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPrintPreview = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
         if (showPrintDialog) {
             AlertDialog(

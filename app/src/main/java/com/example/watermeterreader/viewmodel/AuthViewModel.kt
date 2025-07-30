@@ -105,14 +105,14 @@ class AuthViewModel @Inject constructor(
         firebaseAuth.signOut()
     }
 
-    fun requestPasswordReset(userEmail: String, context: Context) {
+    fun requestPasswordReset(userEmail: String, name: String, context: Context) {
         if (userEmail.isBlank()) {
             _passwordResetState.value = PasswordResetState.Error("Please enter your email address.")
             return
         }
         _passwordResetState.value = PasswordResetState.Loading
         viewModelScope.launch {
-            val result = userRepository.sendPasswordResetRequest(userEmail, context)
+            val result = userRepository.sendPasswordResetRequest(userEmail, name, context)
             if (result.isSuccess) {
                 _passwordResetState.value = PasswordResetState.EmailIntentSent
                 Log.d("AuthViewModel", "Password reset email intent initiated for $userEmail.")
