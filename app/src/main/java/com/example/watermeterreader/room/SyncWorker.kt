@@ -36,7 +36,6 @@ class SyncWorker @AssistedInject constructor(
         Log.d("SyncWorker", "Starting sync work (ID: ${this.id})...")
         var retryCount = 0
 
-        // Get user’s area office to scope sync
         val userEmail = userRepository.getCurrentUserEmail()
         val areaOffice = if (userEmail != null) {
             userRepository.fetchUserDataByEmail(userEmail)

@@ -182,7 +182,7 @@ fun Home(
                                         navController = navController
                                     )
                                     3 -> InnerCard(
-                                        title = currentUserData?.areaOffice ?: "Unassigned",
+                                        title = currentUserData?.areaOffice ?: "",
                                         content = "Clarin, Bohol",
                                         additionalText = "Area Office",
                                         progress = null,

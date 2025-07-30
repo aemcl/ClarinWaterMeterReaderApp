@@ -342,7 +342,7 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                                 modifier = Modifier.alignByBaseline().padding(top = 8.dp)
                             )
                             Text(
-                                text = "${waterMeterDetails?.billingPeriodMonthFrom ?: "January"}\n${waterMeterDetails?.billingPeriodYearFrom ?: "2025"}",
+                                text = "${waterMeterDetails?.billingPeriodMonthFrom}\n${waterMeterDetails?.billingPeriodYearFrom}",
                                 fontSize = 16.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 17.dp)
