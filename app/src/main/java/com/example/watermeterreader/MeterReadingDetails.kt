@@ -267,6 +267,7 @@ fun MeterReadingDetails(
             AlertDialog(
                 onDismissRequest = { showPrintPreview = false },
                 title = { Text("Print Preview") },
+                containerColor = MaterialTheme.colorScheme.background,
                 text = {
                     Column(
                         modifier = Modifier
@@ -290,7 +291,7 @@ fun MeterReadingDetails(
                 },
                 dismissButton = {
                     TextButton(onClick = { showPrintPreview = false }) {
-                        Text("Cancel")
+                        Text("Cancel",color = MaterialTheme.colorScheme.error)
                     }
                 }
             )

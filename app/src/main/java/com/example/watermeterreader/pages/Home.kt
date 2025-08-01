@@ -82,7 +82,7 @@ fun Home(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 96.dp)
+            .padding(top = 88.dp)
             .background(MaterialTheme.colorScheme.primaryContainer)
     ) {
         PullToRefreshBox(

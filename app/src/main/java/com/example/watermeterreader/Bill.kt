@@ -263,6 +263,7 @@ fun Bill(
             AlertDialog(
                 onDismissRequest = { showPrintPreview = false },
                 title = { Text("Print Preview") },
+                containerColor = MaterialTheme.colorScheme.background,
                 text = {
                     Column(
                         modifier = Modifier
@@ -286,7 +287,7 @@ fun Bill(
                 },
                 dismissButton = {
                     TextButton(onClick = { showPrintPreview = false }) {
-                        Text("Cancel")
+                        Text("Cancel", color = MaterialTheme.colorScheme.error)
                     }
                 }
             )

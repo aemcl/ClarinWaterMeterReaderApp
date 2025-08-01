@@ -88,6 +88,7 @@ fun MainScreen(
         AlertDialog(
             onDismissRequest = { showClearReadingsConfirmationDialog.value = false },
             title = { Text("Confirm Clear Readings") },
+            containerColor = MaterialTheme.colorScheme.background,
             text = { Text("Are you sure you want to clear all your meter readings in your assigned area office from this device? This action cannot be undone and will only affect readings you recorded in your area.") },
             confirmButton = {
                 Button(
@@ -113,6 +114,7 @@ fun MainScreen(
         AlertDialog(
             onDismissRequest = { showClearNotificationsConfirmationDialog.value = false },
             title = { Text("Confirm Clear Notifications") },
+            containerColor = MaterialTheme.colorScheme.background,
             text = { Text("Are you sure you want to clear all your notifications? This action cannot be undone.") },
             confirmButton = {
                 Button(
@@ -213,7 +215,8 @@ fun MainScreen(
                     if (showDropdownMenu && (selectedIndex == 1 || selectedIndex == 2)) {
                         DropdownMenu(
                             expanded = showDropdownMenu,
-                            onDismissRequest = { showDropdownMenu = false }
+                            onDismissRequest = { showDropdownMenu = false },
+                            containerColor = MaterialTheme.colorScheme.background,
                         ) {
                             val currentSortOrder = if (selectedIndex == 1) {
                                 historySortOrder

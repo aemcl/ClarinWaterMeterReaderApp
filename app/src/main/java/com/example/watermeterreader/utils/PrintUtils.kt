@@ -364,7 +364,7 @@ fun generatePrintPreviewText(
     userData: UserData
 ): String {
     return buildString {
-        val format = SimpleDateFormat("MMMM dd, yyyy 'at' HH:mm", Locale.getDefault())
+        val format = SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault())
         val billingPeriod = waterMeterDetails?.let {
             "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
                     "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"

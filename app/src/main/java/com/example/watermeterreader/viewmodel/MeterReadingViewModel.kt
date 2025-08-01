@@ -1,6 +1,7 @@
 package com.example.watermeterreader.viewmodel
 
 import android.util.Log
+import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
@@ -19,6 +20,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.Source
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +68,7 @@ class MeterReadingViewModel @Inject constructor(
     val historySortOrder: StateFlow<SortOrder> = _historySortOrder.asStateFlow()
     private val _notificationsSortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
     val notificationsSortOrder: StateFlow<SortOrder> = _notificationsSortOrder.asStateFlow()
+    private val _rawSyncNotifications: Flow<List<SyncNotification>> = notificationRepository.getNotificationsForCurrentUser()
 
     private val _currentUserData = MutableStateFlow<UserData?>(null)
     val currentUserData: StateFlow<UserData?> = _currentUserData.asStateFlow()
@@ -84,12 +87,18 @@ class MeterReadingViewModel @Inject constructor(
         )
 
     val syncNotifications: StateFlow<List<SyncNotification>> =
-        notificationRepository.getNotificationsForCurrentUser()
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = emptyList()
-            )
+        combine(_rawSyncNotifications, _notificationsSortOrder) { notifications, sortOrder ->
+            Log.d("MeterReadingVM", "Sorting notifications with order: $sortOrder. Original count: ${notifications.size}")
+            when (sortOrder) {
+                SortOrder.LATEST_FIRST -> notifications.sortedByDescending { it.timestamp }
+                SortOrder.OLDEST_FIRST -> notifications.sortedBy { it.timestamp }
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
 
     val unreadNotificationCount: StateFlow<Int> =
         notificationRepository.getUnreadNotificationCountForCurrentUser()
@@ -167,7 +176,7 @@ class MeterReadingViewModel @Inject constructor(
                 "commercial" -> waterDetails.rateCommercial
                 "industrial" -> waterDetails.rateIndustrial
                 "institutional" -> waterDetails.rateInstitutional
-                else -> waterDetails.basicCharge
+                else -> 0.0
             }
             val amount = actualCubicMeterUsed * rate + consumer.meterloan + consumer.otherCharges
 
@@ -222,7 +231,6 @@ class MeterReadingViewModel @Inject constructor(
     private suspend fun fetchReadingsBasedOnUserArea() {
         withContext(Dispatchers.IO) {
             _isLoading.value = true
-            val currentUserEmail = userRepository.getCurrentUserEmail()
             val userAreaOffice = _currentUserData.value?.areaOffice
             val source = if (NetworkUtils.isNetworkAvailable(meterReadingRepository.context)) Source.DEFAULT else Source.CACHE
             val result = meterReadingRepository.getAllReadings(userAreaOffice, source = source)
