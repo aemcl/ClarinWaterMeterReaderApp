@@ -146,7 +146,7 @@ fun MeterReading(
     val isReadingLogicallyCorrect by remember(consumer, presentReading) {
         derivedStateOf {
             val currentReading = presentReading.toIntOrNull()
-            val previousReadingFromConsumer = consumer?.lastRecordedReading
+            val previousReadingFromConsumer = consumer?.presentReading
             currentReading != null && previousReadingFromConsumer != null && previousReadingFromConsumer > currentReading
         }
     }
@@ -306,7 +306,7 @@ fun MeterReading(
                         value = searchInput,
                         onValueChange = {
                             searchInput = it
-                            loggedInUser?.areaOffice?.let { area ->
+                            loggedInUser?.barangay?.let { area ->
                                 if (area.isNotBlank()) {
                                     consumerViewModel.searchConsumerSuggestions(searchInput, area)
                                 }
@@ -334,7 +334,7 @@ fun MeterReading(
                     ) {
                         consumerSuggestions.forEach { suggestion ->
                             DropdownMenuItem(
-                                text = { Text("${suggestion.consumerName} (${suggestion.meterSerialNumber})") },
+                                text = { Text("${suggestion.consumerName} (${suggestion.meterSerial})") },
                                 onClick = {
                                     searchInput = suggestion.consumerName
                                     consumerViewModel.selectConsumer(suggestion)
@@ -343,7 +343,7 @@ fun MeterReading(
                                         focusManager.clearFocus()
                                         keyboardController?.hide()
                                     }
-                                    suggestion.consumerAccountNumber.let { accountNumber ->
+                                    suggestion.consumerID.let { accountNumber ->
                                         meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
                                     }
                                 },
@@ -357,9 +357,9 @@ fun MeterReading(
                             coroutineScope.launch {
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
-                                consumerViewModel.searchConsumer(searchInput, loggedInUser?.areaOffice ?: "") { success ->
+                                consumerViewModel.searchConsumer(searchInput, loggedInUser?.barangay ?: "") { success ->
                                     if (success) {
-                                        consumer?.consumerAccountNumber?.let { accountNumber ->
+                                        consumer?.consumerID?.let { accountNumber ->
                                             meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
                                         }
                                     } else {
@@ -385,12 +385,12 @@ fun MeterReading(
                     ) {
                         if (consumer != null) {
                         Spacer(modifier = Modifier.height(10.dp))
-                            DetailItem("Meter Serial Number:", "${consumer?.meterSerialNumber}")
-                            DetailItem("Account Number:", "${consumer?.consumerAccountNumber}")
+                            DetailItem("Meter Serial Number:", "${consumer?.meterSerial}")
+                            DetailItem("Account Number:", "${consumer?.consumerID}")
                             DetailItem("Consumer Name:", "${consumer?.consumerName}")
-                            DetailItem("Service Address:", "${consumer?.serviceAddress}")
+                            DetailItem("Service Address:", "${consumer?.barangay}")
                             DetailItem("Consumer Type:", "${consumer?.consumerType}")
-                            DetailItem("Previous Reading:", "${consumer?.lastRecordedReading}")
+                            DetailItem("Previous Reading:", "${consumer?.presentReading}")
                         }
                     }
                 }

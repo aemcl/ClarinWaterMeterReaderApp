@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.watermeterreader"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
@@ -104,7 +104,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     //WorkManager
-    implementation("androidx.hilt:hilt-work:1.0.0")
+    implementation("androidx.hilt:hilt-work:1.2.0")
     ksp("androidx.hilt:hilt-compiler:1.2.0")
     implementation (libs.androidx.work.runtime.ktx)
 

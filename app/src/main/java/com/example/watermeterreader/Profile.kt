@@ -58,7 +58,7 @@ fun Profile(
             } else if (currentAuthState is AuthState.Error) {
                 Text("Error: ${currentAuthState.message}", color = MaterialTheme.colorScheme.error)
             }
-            userData?.name?.let {
+            userData?.pname?.let {
                 InputField(
                     label = "Full Name",
                     status = true,
@@ -76,20 +76,11 @@ fun Profile(
                     onValueChange = { it }
                 )
             }
-            userData?.areaOffice?.let {
+            userData?.barangay?.let {
                 InputField(
                     label = "Area Office",
                     status = true,
                     value = it,
-                    textColor = MaterialTheme.colorScheme.onSurface,
-                    onValueChange = { it }
-                )
-            }
-            userData?.mobileNumber?.let {
-                InputField(
-                    label = "Mobile Number",
-                    status = true,
-                    value = "$it",
                     textColor = MaterialTheme.colorScheme.onSurface,
                     onValueChange = { it }
                 )

@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -250,7 +251,7 @@ fun InnerCard(
         ) {
             Text(
                 text = title,
-                lineHeight = 12.sp,
+                lineHeight = 36.sp,
                 fontSize = titleFontsize,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor,
@@ -259,7 +260,7 @@ fun InnerCard(
             Text(
                 text = content,
                 fontSize = 20.sp,
-                color = textColor
+                color = textColor,
             )
             Text(
                 text = additionalText,

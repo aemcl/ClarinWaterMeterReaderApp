@@ -1,20 +1,39 @@
 package com.example.watermeterreader.model
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.PropertyName
 
 @IgnoreExtraProperties
 data class Consumer(
-    val consumerAccountNumber: String,
-    val meterSerialNumber: String,
-    val consumerName: String,
-    val serviceAddress: String,
-    val consumerType: String,
+    @PropertyName("consumerId")
+    val consumerID: String = "",
+
+    @PropertyName("meterSerial")
+    val meterSerial: String = "",
+
+    @PropertyName("consumerName")
+    val consumerName: String = "",
+
+    @PropertyName("barangay")
+    val barangay: String = "",
+
+    @PropertyName("consumerType")
+    val consumerType: String = "",
+
+    @PropertyName("readingID")
     val readingID: String? = null,
 
-    val otherCharges: Double,
-    val meterloan: Double,
-    var lastRecordedReading: Int,
+    @PropertyName("otherCharges")
+    val otherCharges: Double = 0.0,
+
+    @PropertyName("meterloan")
+    val meterloan: Double = 0.0,
+
+    @PropertyName("presentReading")
+    var presentReading: Int = 0,
+
+    @PropertyName("lastReadingDate")
     var lastReadingDate: Timestamp? = null
-){
-    constructor() : this("", "", "", "", "","", 0.0, 0.0,0)
+) {
+    constructor() : this("", "", "", "", "", null, 0.0, 0.0, 0, null)
 }

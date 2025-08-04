@@ -46,8 +46,8 @@ import java.util.Date
 import java.util.Locale
 
 data class MeterReading(
-    val meterSerialNumber: String,
-    val consumerAccountNumber: String,
+    val meterSerial: String,
+    val consumerID: String,
     val previousReading: Int,
     var presentReading: Int,
     var cubicMeterUsed: Int,
@@ -55,7 +55,7 @@ data class MeterReading(
     val meterLoan: Double,
     val otherCharges: Double,
     val consumerName: String,
-    val serviceAddress: String,
+    val barangay: String,
     val billingPeriod: String,
     val ratePerCubicMeter: Double
 )
@@ -246,13 +246,13 @@ fun printReceipt(
                 append("[C]--------------------------------\n")
                 append("[C]<b><font size='big-3'>WATER READING AND BILLING</font></b>\n")
                 append("[C]<b><font size='normal'>SERVICE INFORMATION</font></b>\n")
-                append("[L]Account Number:[R]<b>${consumer.consumerAccountNumber}</b>\n")
+                append("[L]Account Number:[R]<b>${consumer.consumerID}</b>\n")
                 append("[L]Consumer Name:[R]<b>${consumer.consumerName}</b>\n")
-                append("[L]Service Address:[R]<b>${consumer.serviceAddress}</b>\n")
+                append("[L]Service Address:[R]<b>${consumer.barangay}</b>\n")
                 append("[L]Consumer Type:[R]<b>${consumer.consumerType}</b>\n")
                 append("[L]\n")
                 append("[C]<b><font size='normal'>METERING INFORMATION</font></b>\n")
-                append("[L]Meter Serial Number:[R]<b>${consumer.meterSerialNumber}</b>\n")
+                append("[L]Meter Serial Number:[R]<b>${consumer.meterSerial}</b>\n")
                 append("[L]Present Reading:[R]<b>${meterReading.presentReading}</b>\n")
                 append("[L]Previous Reading:[R]<b>${meterReading.previousReading}</b>\n")
                 append("[L]Cubic Meter Used:[R]<b>${meterReading.cubicMeterUsed}</b>\n")
@@ -260,7 +260,7 @@ fun printReceipt(
                 append("[C]<b><font size='normal'>BILLING DETAILS</font></b>\n")
                 append("[L]Billing Period:[R]<b>$billingPeriod</b>\n")
                 append("[L]Reading Date:[R]<b>${format.format(meterReading.readingDate.toDate())}</b>\n")
-                append("[L]Due Date:[R]<b>${waterMeterDetails?.billingPeriodTo ?: "N/A"}</b>\n")
+                append("[L]Due Date:[R]<b>${waterMeterDetails?.dueDate ?: "N/A"}</b>\n")
                 append("[L]Basic Charge:[R]<b>${String.format("%.2f", meterReading.ratePerCubicMeter)}</b>\n")
                 append("[L]Meter Loan:[R]<b>${String.format("%.2f", consumer.meterloan)}PHP</b>\n")
                 append("[L]Other Charges:[R]<b>${String.format("%.2f", consumer.otherCharges)}PHP</b>\n")
@@ -268,7 +268,7 @@ fun printReceipt(
                 append("[L]<b>Current Amount Due:</b>[R]${String.format("%.2f", meterReading.amount)} PHP\n")
                 append("[C]================================\n")
                 append("[L]\n")
-                append("[L]Meter Reader:<u>${userData.name}</u>[R]Bill Received:<u>${format.format(Date())}</u>\n")
+                append("[L]Meter Reader:<u>${userData.pname}</u>[R]Bill Received:<u>${format.format(Date())}</u>\n")
                 append("[L]No:<b>${meterReading.readingID}<b>[R]Date Received: ${format.format(Date())}\n")
                 append("[L]\n")
                 append("[C]================================\n")
@@ -278,7 +278,7 @@ fun printReceipt(
                 append("[L]\n")
                 append("[L]\n")
                 append("[C]================================\n")
-                append("[C]<barcode type='ean13' height='10'>${consumer.consumerAccountNumber}</barcode>\n")
+                append("[C]<barcode type='ean13' height='10'>${consumer.consumerID}</barcode>\n")
                 append("[C]<qrcode size='20'>https://yourwatercompany.com/</qrcode>\n")
             }
             printer.printFormattedTextAndCut(receiptText, 20f)
@@ -378,13 +378,13 @@ fun generatePrintPreviewText(
         append("WATER READING AND BILLING\n")
         append("\n")
         append("SERVICE INFORMATION\n")
-        append("Account Number: ${consumer.consumerAccountNumber}\n")
+        append("Account Number: ${consumer.consumerID}\n")
         append("Consumer Name: ${consumer.consumerName}\n")
-        append("Service Address: ${consumer.serviceAddress}\n")
+        append("Service Address: ${consumer.barangay}\n")
         append("Consumer Type: ${consumer.consumerType}\n")
         append("\n")
         append("METERING INFORMATION\n")
-        append("Meter Serial Number: ${consumer.meterSerialNumber}\n")
+        append("Meter Serial Number: ${consumer.meterSerial}\n")
         append("Present Reading: ${meterReading.presentReading}\n")
         append("Previous Reading: ${meterReading.previousReading}\n")
         append("Cubic Meter Used: ${meterReading.cubicMeterUsed}\n")
@@ -392,7 +392,7 @@ fun generatePrintPreviewText(
         append("BILLING DETAILS\n")
         append("Billing Period: \n$billingPeriod\n")
         append("Reading Date: ${meterReading.readingDate.toDate().let { format.format(it) } ?: "N/A"}\n")
-        append("Due Date: ${waterMeterDetails?.billingPeriodTo?.toDate()?.let { format.format(it) } ?: "N/A"}\n")
+        append("Due Date: ${waterMeterDetails?.dueDate?.toDate()?.let { format.format(it) } ?: "N/A"}\n")
         append("Basic Charge: ${meterReading.ratePerCubicMeter.formatAsCurrency()}\n")
         append("Meter Loan: ${consumer.meterloan.formatAsCurrency()}\n")
         append("Other Charges: ${consumer.otherCharges.formatAsCurrency()}\n")
@@ -400,7 +400,7 @@ fun generatePrintPreviewText(
         append("Current Amount Due: ${meterReading.amount.formatAsCurrency()}\n")
         append("================================\n")
         append("\n")
-        append("Meter Reader: ${userData.name}\n")
+        append("Meter Reader: ${userData.pname}\n")
         append("Bill Received: ${format.format(Date())}\n")
         append("No: ${meterReading.readingID}\n")
         append("Date Received: ${format.format(Date())}\n")

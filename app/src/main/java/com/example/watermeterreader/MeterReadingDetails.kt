@@ -110,11 +110,11 @@ fun MeterReadingDetails(
             isLoading = false
             return@LaunchedEffect
         }
-        meterReading?.consumerAccountNumber?.let { accountNumber ->
+        meterReading?.consumerID?.let { accountNumber ->
             Log.d("MeterReadingDetails", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
                 if (success) {
-                    waterMeterDetailsViewModel.getWaterMeterDetailsByID()
+                    waterMeterDetailsViewModel.getWaterMeterDetails()
                     Log.d("MeterReadingDetails", "Consumer fetched successfully for account: $accountNumber")
                 } else {
                     errorMessage = "Consumer not found for reading ID: $readingID"
@@ -182,10 +182,10 @@ fun MeterReadingDetails(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    DetailItem("Meter Serial Number:", consumer?.meterSerialNumber ?: "N/A")
-                    DetailItem("Account Number:", consumer?.consumerAccountNumber ?: "N/A")
+                    DetailItem("Meter Serial Number:", consumer?.meterSerial ?: "N/A")
+                    DetailItem("Account Number:", consumer?.consumerID ?: "N/A")
                     DetailItem("Consumer Name:", consumer?.consumerName ?: "N/A")
-                    DetailItem("Service Address:", consumer?.serviceAddress ?: "N/A")
+                    DetailItem("Service Address:", consumer?.barangay ?: "N/A")
                     DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A")
                     DetailItem("Billing Period", waterMeterDetails?.let {
                         "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +

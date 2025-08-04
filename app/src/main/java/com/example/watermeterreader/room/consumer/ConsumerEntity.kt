@@ -10,32 +10,33 @@ import java.util.Date
 @Entity(
     tableName = "consumers",
     indices = [
-        Index(value = ["consumerAccountNumber"], unique = true),
+        Index(value = ["consumerId"], unique = true),
         Index(value = ["consumerName"]),
-        Index(value = ["meterSerialNumber"]),
-        Index(value = ["serviceAddress"])
-    ])
+        Index(value = ["meterSerial"]),
+        Index(value = ["barangay"])
+    ]
+)
 data class ConsumerEntity(
-    @PrimaryKey val consumerAccountNumber: String,
+    @PrimaryKey val consumerId: String,
     val consumerName: String,
-    val meterSerialNumber: String,
-    val serviceAddress: String,
+    val meterSerial: String,
+    val barangay: String,
     val consumerType: String,
-    val lastRecordedReading: Int,
-    val lastReadingDate: Long,
-    val meterloan: Double,
-    val otherCharges: Double
+    val presentReading: Int,
+    val lastReadingDate: Long? = null,
+    val meterloan: Double = 0.0,
+    val otherCharges: Double = 0.0
 )
 
 fun Consumer.toEntity(): ConsumerEntity {
     return ConsumerEntity(
-        consumerAccountNumber = consumerAccountNumber,
+        consumerId = consumerID,
         consumerName = consumerName,
-        meterSerialNumber = meterSerialNumber,
-        serviceAddress = serviceAddress,
+        meterSerial = meterSerial,
+        barangay = barangay,
         consumerType = consumerType,
-        lastRecordedReading = lastRecordedReading,
-        lastReadingDate = lastReadingDate?.toDate()?.time ?: 0L,
+        presentReading = presentReading,
+        lastReadingDate = lastReadingDate?.toDate()?.time,
         meterloan = meterloan,
         otherCharges = otherCharges
     )
@@ -43,13 +44,14 @@ fun Consumer.toEntity(): ConsumerEntity {
 
 fun ConsumerEntity.toConsumer(): Consumer {
     return Consumer(
-        consumerAccountNumber = consumerAccountNumber,
+        consumerID = consumerId,
         consumerName = consumerName,
-        meterSerialNumber = meterSerialNumber,
-        serviceAddress = serviceAddress,
+        meterSerial = meterSerial,
+        barangay = barangay,
         consumerType = consumerType,
-        lastRecordedReading = lastRecordedReading,
-        lastReadingDate = Timestamp(Date(lastReadingDate)),
+        readingID = null, // Not in Firestore
+        presentReading = presentReading,
+        lastReadingDate = lastReadingDate?.let { Timestamp(Date(it)) },
         meterloan = meterloan,
         otherCharges = otherCharges
     )

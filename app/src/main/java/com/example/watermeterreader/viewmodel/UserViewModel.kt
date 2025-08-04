@@ -15,7 +15,7 @@ import javax.inject.Inject
 @HiltViewModel
 class UserViewModel @Inject constructor(
     private val userRepository: UserRepository
-): ViewModel() {
+) : ViewModel() {
 
     private var _userData = MutableStateFlow<UserData?>(null)
     var userData: StateFlow<UserData?> = _userData.asStateFlow()
@@ -26,16 +26,16 @@ class UserViewModel @Inject constructor(
     private var _errorState = MutableStateFlow<String?>(null)
 
     init {
-        userRepository.getCurrentUserEmail()?.let { email->
+        userRepository.getCurrentUserEmail()?.let { email ->
             fetchUserDataByEmail(email)
         }
     }
 
-    fun fetchCurrentUserData(){
+    fun fetchCurrentUserData() {
         val currentUserEmail = userRepository.getCurrentUserEmail()
         if (currentUserEmail != null) {
             fetchUserDataByEmail(currentUserEmail)
-        } else{
+        } else {
             Log.w("UserViewModel", "No authenticated user found")
             _errorState.value = "User not authenticated"
             _userData.value = null
@@ -57,7 +57,7 @@ class UserViewModel @Inject constructor(
                 },
                 onFailure = { exception ->
                     _userData.value = null
-                    _errorState.value = "Error fetching user data: $exception.message}"
+                    _errorState.value = "Error fetching user data: ${exception.message}"
                 }
             )
             _isLoading.value = false
@@ -67,4 +67,6 @@ class UserViewModel @Inject constructor(
     fun refreshUserData() {
         fetchCurrentUserData()
     }
+
+    fun getCurrentUserData(): UserData? = _userData.value
 }

@@ -1,11 +1,14 @@
 package com.example.watermeterreader.model
 
 data class UserData(
-    var name: String,
-    var areaOffice: String,
-    var mobileNumber: Int,
+    var pname: String,
+    var barangay: String,
     var userID: String,
     var email: String
 ){
-    constructor() : this("", "", 0, "", "")
+    constructor() : this("", "", "", "")
 }
+/*
+jakepanganiban@gmail.com --- reader002---
+anasantos@gmail.com ---reader001---
+ */

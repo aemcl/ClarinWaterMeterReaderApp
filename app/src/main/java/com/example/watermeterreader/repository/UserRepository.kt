@@ -18,9 +18,9 @@ import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
-object FirestoreUserCollection{
-    const val USERS = "meterReader"
-    const val ADMIN = "admin"
+object FirestoreUserCollection {
+    const val READERS = "readers"
+    const val USERS = "users"
 }
 
 @Singleton
@@ -35,15 +35,16 @@ class UserRepository @Inject constructor(
 
     suspend fun getAdminEmail(): Result<String?> {
         return try {
-            val querySnapshot = db.collection(FirestoreUserCollection.ADMIN)
+            val querySnapshot = db.collection(FirestoreUserCollection.USERS)
+                .whereEqualTo("role", "Admin")
                 .limit(1)
                 .get()
                 .await()
 
             if (!querySnapshot.isEmpty) {
                 val adminData = querySnapshot.documents[0].toObject<Admin>()
-                Log.d("UserRepository", "Fetched admin email: ${adminData?.adminEmail}")
-                Result.success(adminData?.adminEmail)
+                Log.d("UserRepository", "Fetched admin email: ${adminData?.email}")
+                Result.success(adminData?.email)
             } else {
                 Log.d("UserRepository", "No admin data found.")
                 Result.success(null)
@@ -69,18 +70,23 @@ class UserRepository @Inject constructor(
 
         return try {
             Log.d("UserRepository", "Fetching user data for email: $email from Firestore")
-            val querySnapshot = db.collection(FirestoreUserCollection.USERS)
+            val querySnapshot = db.collection(FirestoreUserCollection.READERS)
                 .whereEqualTo("email", email)
                 .limit(1)
                 .get(Source.DEFAULT)
                 .await()
             if (!querySnapshot.isEmpty) {
                 val documentSnapshot = querySnapshot.documents[0]
-                val userData = documentSnapshot.toObject<UserData>()
+                val userData = UserData(
+                    pname = documentSnapshot.getString("pname") ?: "",
+                    barangay = documentSnapshot.getString("barangay") ?: "",
+                    userID = documentSnapshot.id,
+                    email = documentSnapshot.getString("email") ?: ""
+                )
                 val authUid = auth.currentUser?.uid
 
-                if (userData != null && userData.userID != authUid && authUid != null) {
-                    db.collection(FirestoreUserCollection.USERS)
+                if (userData.userID != authUid && authUid != null) {
+                    db.collection(FirestoreUserCollection.READERS)
                         .document(documentSnapshot.id)
                         .update("userID", authUid)
                         .await()
@@ -106,24 +112,6 @@ class UserRepository @Inject constructor(
 
     fun getCurrentUserId(): String? {
         return auth.currentUser?.uid
-    }
-
-    suspend fun updateUserIdInFirestore() {
-        val email = getCurrentUserEmail() ?: return
-        val authUid = auth.currentUser?.uid ?: return
-        val querySnapshot = db.collection(FirestoreUserCollection.USERS)
-            .whereEqualTo("email", email)
-            .get()
-            .await()
-        if (!querySnapshot.isEmpty) {
-            val document = querySnapshot.documents[0]
-            db.collection(FirestoreUserCollection.USERS)
-                .document(document.id)
-                .update("userID", authUid)
-                .await()
-            Log.d("UserRepository", "Updated userID to $authUid for email: $email")
-            _userData.value = _userData.value?.copy(userID = authUid)
-        }
     }
 
     suspend fun sendPasswordResetRequest(
@@ -198,4 +186,6 @@ class UserRepository @Inject constructor(
         _isLoading.value = false
         _errorState.value = null
     }
+
+    fun getCurrentUserData(): UserData? = _userData.value
 }

@@ -70,7 +70,7 @@ fun History(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No meter readings found ${userData?.areaOffice?.let { "for $it" } ?: ""}.",
+                        text = "No meter readings found ${userData?.barangay?.let { "for $it" } ?: ""}.",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -86,7 +86,7 @@ fun History(
                 ) {
                     items(
                         items = meterReadings,
-                        key = { it.readingID.ifEmpty { "${it.consumerAccountNumber}-${it.readingDate.seconds}" } }
+                        key = { it.readingID.ifEmpty { "${it.consumerID}-${it.readingDate.seconds}" } }
                     ) { reading ->
                         ListCard(
                             label = reading.consumerName,

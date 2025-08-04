@@ -29,31 +29,39 @@ class WaterMeterDetailsViewModel @Inject constructor(
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     init {
-        getWaterMeterDetailsByID()
+        getWaterMeterDetails()
     }
 
-    fun getWaterMeterDetailsByID() {
+    fun getWaterMeterDetails() {
         _isLoading.value = true
         viewModelScope.launch {
             try {
-                val documentSnapshot = db.collection("waterMeterDetails")
-                    .document("VGidpT3dQEvPJmOw3U5n")
-                    .get(Source.CACHE)
+                val documentSnapshot = db.collection("globalSettings")
+                    .document("settings")
+                    .get(Source.DEFAULT) // Use Source.SERVER to ensure fresh data
                     .await()
                 val details = if (documentSnapshot.exists()) {
-                    documentSnapshot.toObject(WaterMeterDetailsData::class.java)
-                } else {
+                    val data = documentSnapshot.data
+                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
+                    val updatedAt = data?.get("updatedAt") as? Timestamp
+
                     WaterMeterDetailsData(
-                        billingPeriodFrom = Timestamp.now(),
-                        billingPeriodTo = Timestamp.now(),
-                        meterloanFee = 0.0,
-                        penaltyCharge = 0.0,
-                        rateResidential = 0.0,
-                        rateCommercial = 0.0,
-                        rateIndustrial = 0.0,
-                        rateInstitutional = 0.0,
-                        basicCharge = 0.0
+                        lastRead = Timestamp.now(), // Adjust if sourced elsewhere
+                        dueDate = Timestamp.now(),  // Adjust if sourced elsewhere
+                        meterloanFee = 0.0,         // Adjust if sourced elsewhere
+                        penaltyCharge = 0.0,        // Adjust if sourced elsewhere
+                        rateResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
+                        rateCommercial = (ratesByConsumerType?.get("commercial") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
+                        rateIndustrial = (ratesByConsumerType?.get("industrial") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
+                        rateInstitutional = (ratesByConsumerType?.get("institutional") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
+                        penaltyResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
+                        penaltyCommercial = (ratesByConsumerType?.get("commercial") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
+                        penaltyIndustrial = (ratesByConsumerType?.get("industrial") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
+                        penaltyInstitutional = (ratesByConsumerType?.get("institutional") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
+                        updatedAt = updatedAt
                     )
+                } else {
+                    WaterMeterDetailsData() // Use no-arg constructor for defaults
                 }
                 _waterMeterDetails.value = details
                 _error.value = if (details == null) "Water meter details not found" else null

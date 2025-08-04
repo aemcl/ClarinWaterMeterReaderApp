@@ -44,7 +44,7 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
             val userEmail = userRepository.getCurrentUserEmail()
             val areaOffice = if (userEmail != null) {
                 userRepository.fetchUserDataByEmail(userEmail)
-                    .getOrNull()?.areaOffice ?: "default_area_office"
+                    .getOrNull()?.barangay ?: "default_area_office"
             } else {
                 "default_area_office"
             }
@@ -64,7 +64,7 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
             meterReadingRepository.getAllReadings(areaOffice).onSuccess { readings ->
                 if (source == Source.DEFAULT) {
                     readings.forEach { reading ->
-                        val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerAccountNumber).getOrNull()
+                        val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerID).getOrNull()
                         if (consumer != null) {
                             val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                                 .format(reading.readingDate.toDate())
@@ -98,7 +98,7 @@ class InitialSyncWorker @AssistedInject constructor(
             }
             meterReadingRepository.getAllReadings().onSuccess { readings ->
                 readings.forEach { reading ->
-                    val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerAccountNumber).getOrNull()
+                    val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerID).getOrNull()
                     if (consumer != null) {
                         val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                             .format(reading.readingDate.toDate())

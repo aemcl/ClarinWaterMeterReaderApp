@@ -6,9 +6,9 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 data class MeterReadingData(
     val readingID: String = "",
     val consumerName: String,
-    val meterSerialNumber: String,                           // Meter identifier
-    val consumerAccountNumber: String,                      // Links to the Consumer
-    val serviceAddress: String = "",
+    val meterSerial: String,                           // Meter identifier
+    val consumerID: String,                      // Links to the Consumer
+    val barangay: String = "",
     val previousReading: Int,
     var presentReading: Int,
     var cubicMeterUsed: Int,                           // Calculated: previousReading - presentReading

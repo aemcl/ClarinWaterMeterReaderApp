@@ -108,7 +108,7 @@ class ConsumerViewModel @Inject constructor(
                 onSuccess = { consumer ->
                     if (consumer != null) {
                         _consumer.value = consumer
-                        Log.d("ConsumerViewModel", "Refreshed consumer $accountNumber with lastRecordedReading: ${consumer.lastRecordedReading}")
+                        Log.d("ConsumerViewModel", "Refreshed consumer $accountNumber with lastRecordedReading: ${consumer.presentReading}")
                     } else {
                         Log.w("ConsumerViewModel", "No consumer found for $accountNumber during refresh")
                     }

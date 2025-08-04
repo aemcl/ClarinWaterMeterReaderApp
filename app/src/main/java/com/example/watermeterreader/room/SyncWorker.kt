@@ -39,7 +39,7 @@ class SyncWorker @AssistedInject constructor(
         val userEmail = userRepository.getCurrentUserEmail()
         val areaOffice = if (userEmail != null) {
             userRepository.fetchUserDataByEmail(userEmail)
-                .getOrNull()?.areaOffice ?: "default_area_office"
+                .getOrNull()?.barangay ?: "default_area_office"
         } else {
             "default_area_office"
         }

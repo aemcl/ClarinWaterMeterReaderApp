@@ -15,7 +15,7 @@ import com.example.watermeterreader.room.notifications.SyncNotificationEntity
         SyncNotificationEntity::class,
         ConsumerEntity::class
     ],
-    version = 12,
+    version = 14,
     exportSchema = true
 )
 abstract class MeterReadingDatabase : RoomDatabase() {

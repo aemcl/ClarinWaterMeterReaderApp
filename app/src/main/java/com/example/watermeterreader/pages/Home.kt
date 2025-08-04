@@ -74,7 +74,7 @@ fun Home(
 
     val refreshData = {
         coroutineScope.launch {
-            waterMeterDetailsViewModel.getWaterMeterDetailsByID()
+            waterMeterDetailsViewModel.getWaterMeterDetails()
             userViewModel.refreshUserData()
             consumerListViewModel.refreshConsumers()
         }
@@ -182,8 +182,8 @@ fun Home(
                                         navController = navController
                                     )
                                     3 -> InnerCard(
-                                        title = currentUserData?.areaOffice ?: "",
-                                        content = "Clarin, Bohol",
+                                        title = currentUserData?.barangay ?: "",
+                                        content = "Clarin, Bohol",//be dynamic
                                         additionalText = "Area Office",
                                         progress = null,
                                         cardRoute = "",

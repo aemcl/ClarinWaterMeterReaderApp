@@ -73,7 +73,7 @@ fun Settings(
     }
      Box(modifier = Modifier.fillMaxSize()){
         SettingsProfileLayout(navController, profileImageRes = R.drawable.user) {
-            userData?.name?.let{
+            userData?.pname?.let{
                 Text(
                     text = it,
                     fontSize = 24.sp,

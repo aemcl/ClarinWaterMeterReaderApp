@@ -108,11 +108,11 @@ fun Bill(
             isLoading = false
             return@LaunchedEffect
         }
-        meterReading?.consumerAccountNumber?.let { accountNumber ->
+        meterReading?.consumerID?.let { accountNumber ->
             Log.d("Bill", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
                 if (success) {
-                    waterMeterDetailsViewModel.getWaterMeterDetailsByID()
+                    waterMeterDetailsViewModel.getWaterMeterDetails()
                     Log.d("Bill", "Consumer fetched successfully for account: $accountNumber")
                 } else {
                     errorMessage = "Consumer not found for account: $accountNumber"
@@ -181,9 +181,9 @@ fun Bill(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    DetailItem("Account Number", consumer?.consumerAccountNumber ?: "N/A")
+                    DetailItem("Account Number", consumer?.consumerID ?: "N/A")
                     DetailItem("Consumer Name", consumer?.consumerName ?: "N/A")
-                    DetailItem("Service Address", consumer?.serviceAddress ?: "N/A")
+                    DetailItem("Service Address", consumer?.barangay ?: "N/A")
                     DetailItem("Consumer Type", consumer?.consumerType ?: "N/A")
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
@@ -192,7 +192,7 @@ fun Bill(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    DetailItem("Meter Serial Number", consumer?.meterSerialNumber ?: "N/A")
+                    DetailItem("Meter Serial Number", consumer?.meterSerial ?: "N/A")
                     DetailItem("Previous Reading", meterReading?.previousReading?.toString() ?: "N/A")
                     DetailItem("Present Reading", meterReading?.presentReading?.toString() ?: "N/A")
                     DetailItem("Cubic Meter Used", meterReading?.cubicMeterUsed?.toString() ?: "N/A")
@@ -205,7 +205,7 @@ fun Bill(
                     )
                     DetailItem("Billing Period:", waterMeterDetails?.let { "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " + "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}" } ?: "N/A")
                     DetailItem("Reading Date:", meterReading?.readingDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
-                    DetailItem("Due Date:", waterMeterDetails?.billingPeriodTo?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
+                    DetailItem("Due Date:", waterMeterDetails?.dueDate?.toDate()?.let { dateFormat.format(it) } ?: "N/A")
                     DetailItem("Basic Charge: ", meterReading?.ratePerCubicMeter?.formatAsCurrency() ?: "N/A")
                     DetailItem("Meter Loan", consumer?.meterloan?.formatAsCurrency() ?: "N/A")
                     DetailItem("Other Charges", consumer?.otherCharges?.formatAsCurrency() ?: "N/A")

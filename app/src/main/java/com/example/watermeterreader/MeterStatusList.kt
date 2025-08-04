@@ -30,6 +30,7 @@ import com.example.watermeterreader.composable.ListCard
 import com.example.watermeterreader.composable.TopBar
 import com.example.watermeterreader.viewmodel.ConsumerListViewModel
 
+
 @Composable
 fun UnreadMeter(
     navController: NavController,
@@ -107,8 +108,8 @@ fun UnreadMeter(
                     items(unreadConsumers) { consumer ->
                         ListCard(
                             label = consumer.consumerName,
-                            secondText = consumer.serviceAddress,
-                            thirdText = consumer.consumerAccountNumber,
+                            secondText = consumer.barangay,
+                            thirdText = consumer.consumerID,
                             image = R.drawable.logo,
                             icon = null,
                             uniqueReadingRoute = Routes.meterreading,
@@ -199,15 +200,15 @@ fun ReadMeter(
                     items(consumers) { consumer ->
                         ListCard(
                             label = consumer.consumerName,
-                            secondText = consumer.serviceAddress,
-                            thirdText = consumer.consumerAccountNumber,
+                            secondText = consumer.barangay,
+                            thirdText = consumer.consumerID,
                             image = R.drawable.logo,
                             icon = null,
                             uniqueReadingRoute = consumer.readingID?.let { readingID ->
                                 Log.d("ReadMeter", "Navigating to MeterReadingDetails with readingID: $readingID")
                                 "${Routes.readingdetails}/$readingID"
                             } ?: run {
-                                Log.e("ReadMeter", "No readingID for consumer: ${consumer.consumerName} (${consumer.consumerAccountNumber})")
+                                Log.e("ReadMeter", "No readingID for consumer: ${consumer.consumerName} (${consumer.consumerID})")
                                 Toast.makeText(
                                     context,
                                     "No meter reading available for ${consumer.consumerName}",
@@ -302,7 +303,7 @@ fun PenaltyMeter(
                     items(consumers) { consumer ->
                         ListCard(
                             label = consumer.consumerName,
-                            secondText = consumer.serviceAddress,
+                            secondText = consumer.barangay,
                             thirdText = "Penalty: ₱${String.format("%.2f", consumer.otherCharges)}",
                             image = R.drawable.logo,
                             icon = null,

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 12,
-    "identityHash": "51422d861113a4e93be932c1b09d6b44",
+    "identityHash": "d525ab0cd59562ef3e9faf0783b62970",
     "entities": [
       {
         "tableName": "meter_readings",
@@ -206,11 +206,11 @@
       },
       {
         "tableName": "consumers",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`consumerAccountNumber` TEXT NOT NULL, `consumerName` TEXT NOT NULL, `meterSerialNumber` TEXT NOT NULL, `serviceAddress` TEXT NOT NULL, `consumerType` TEXT NOT NULL, `lastRecordedReading` INTEGER NOT NULL, `lastReadingDate` INTEGER NOT NULL, `meterloan` REAL NOT NULL, `otherCharges` REAL NOT NULL, PRIMARY KEY(`consumerAccountNumber`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`consumerId` TEXT NOT NULL, `consumerName` TEXT NOT NULL, `meterSerial` TEXT NOT NULL, `barangay` TEXT NOT NULL, `consumerType` TEXT NOT NULL, `presentReading` INTEGER NOT NULL, `lastReadingDate` INTEGER, `meterloan` REAL NOT NULL, `otherCharges` REAL NOT NULL, PRIMARY KEY(`consumerId`))",
         "fields": [
           {
-            "fieldPath": "consumerAccountNumber",
-            "columnName": "consumerAccountNumber",
+            "fieldPath": "consumerId",
+            "columnName": "consumerId",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -221,14 +221,14 @@
             "notNull": true
           },
           {
-            "fieldPath": "meterSerialNumber",
-            "columnName": "meterSerialNumber",
+            "fieldPath": "meterSerial",
+            "columnName": "meterSerial",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "serviceAddress",
-            "columnName": "serviceAddress",
+            "fieldPath": "barangay",
+            "columnName": "barangay",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -239,16 +239,15 @@
             "notNull": true
           },
           {
-            "fieldPath": "lastRecordedReading",
-            "columnName": "lastRecordedReading",
+            "fieldPath": "presentReading",
+            "columnName": "presentReading",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "lastReadingDate",
             "columnName": "lastReadingDate",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "meterloan",
@@ -266,18 +265,18 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "consumerAccountNumber"
+            "consumerId"
           ]
         },
         "indices": [
           {
-            "name": "index_consumers_consumerAccountNumber",
+            "name": "index_consumers_consumerId",
             "unique": true,
             "columnNames": [
-              "consumerAccountNumber"
+              "consumerId"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_consumers_consumerAccountNumber` ON `${TABLE_NAME}` (`consumerAccountNumber`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_consumers_consumerId` ON `${TABLE_NAME}` (`consumerId`)"
           },
           {
             "name": "index_consumers_consumerName",
@@ -289,29 +288,29 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_consumers_consumerName` ON `${TABLE_NAME}` (`consumerName`)"
           },
           {
-            "name": "index_consumers_meterSerialNumber",
+            "name": "index_consumers_meterSerial",
             "unique": false,
             "columnNames": [
-              "meterSerialNumber"
+              "meterSerial"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_consumers_meterSerialNumber` ON `${TABLE_NAME}` (`meterSerialNumber`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_consumers_meterSerial` ON `${TABLE_NAME}` (`meterSerial`)"
           },
           {
-            "name": "index_consumers_serviceAddress",
+            "name": "index_consumers_barangay",
             "unique": false,
             "columnNames": [
-              "serviceAddress"
+              "barangay"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_consumers_serviceAddress` ON `${TABLE_NAME}` (`serviceAddress`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_consumers_barangay` ON `${TABLE_NAME}` (`barangay`)"
           }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '51422d861113a4e93be932c1b09d6b44')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd525ab0cd59562ef3e9faf0783b62970')"
     ]
   }
 }
