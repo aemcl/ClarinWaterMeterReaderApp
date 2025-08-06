@@ -21,20 +21,20 @@ class ConsumerViewModel @Inject constructor(
     private val _consumerSuggestions = MutableStateFlow<List<Consumer>>(emptyList())
     val consumerSuggestions = _consumerSuggestions.asStateFlow()
 
-    fun searchConsumer(query: String, userAreaOffice: String, onResult: (Boolean) -> Unit) {
+    fun searchConsumer(query: String, barangay: String, onResult: (Boolean) -> Unit) {
         if (query.isBlank()) {
             _consumer.value = null
             onResult(false)
             return
         }
-        if (userAreaOffice.isBlank()) {
+        if (barangay.isBlank()) {
             Log.w("ConsumerViewModel", "User area office is blank. Cannot perform search.")
             _consumer.value = null
             onResult(false)
             return
         }
         viewModelScope.launch {
-            val result = consumerRepository.searchConsumer(query, userAreaOffice)
+            val result = consumerRepository.searchConsumer(query, barangay)
             result.fold(
                 onSuccess = { consumer ->
                     _consumer.value = consumer

@@ -6,7 +6,7 @@ import com.google.firebase.firestore.PropertyName
 @IgnoreExtraProperties
 data class Consumer(
     @PropertyName("consumerId")
-    val consumerID: String = "",
+    val consumerId: String = "",
 
     @PropertyName("meterSerial")
     val meterSerial: String = "",
@@ -31,6 +31,9 @@ data class Consumer(
 
     @PropertyName("presentReading")
     var presentReading: Int = 0,
+
+    @PropertyName("lastRecordedReading")
+    val lastRecordedReading: Int? = null,
 
     @PropertyName("lastReadingDate")
     var lastReadingDate: Timestamp? = null

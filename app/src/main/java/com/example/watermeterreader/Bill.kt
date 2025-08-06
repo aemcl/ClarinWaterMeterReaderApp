@@ -108,7 +108,7 @@ fun Bill(
             isLoading = false
             return@LaunchedEffect
         }
-        meterReading?.consumerID?.let { accountNumber ->
+        meterReading?.consumerId?.let { accountNumber ->
             Log.d("Bill", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
                 if (success) {
@@ -181,7 +181,7 @@ fun Bill(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    DetailItem("Account Number", consumer?.consumerID ?: "N/A")
+                    DetailItem("Account Number", consumer?.consumerId ?: "N/A")
                     DetailItem("Consumer Name", consumer?.consumerName ?: "N/A")
                     DetailItem("Service Address", consumer?.barangay ?: "N/A")
                     DetailItem("Consumer Type", consumer?.consumerType ?: "N/A")

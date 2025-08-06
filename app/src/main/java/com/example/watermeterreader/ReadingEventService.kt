@@ -11,7 +11,7 @@ class ReadingEventService @Inject constructor() {
     private val _readingSavedEvents = MutableSharedFlow<String>(replay = 0)
     val readingSavedEvents: SharedFlow<String> = _readingSavedEvents.asSharedFlow()
 
-    suspend fun emitReadingSaved(consumerID: String) {
-        _readingSavedEvents.emit(consumerID)
+    suspend fun emitReadingSaved(consumerId: String) {
+        _readingSavedEvents.emit(consumerId)
     }
 }

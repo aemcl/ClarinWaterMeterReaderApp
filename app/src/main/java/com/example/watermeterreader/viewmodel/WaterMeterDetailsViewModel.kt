@@ -1,8 +1,11 @@
 package com.example.watermeterreader.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.watermeterreader.model.WaterMeterDetailsData
+import com.example.watermeterreader.repository.UserRepository
+import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
@@ -13,10 +16,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
-
 @HiltViewModel
 class WaterMeterDetailsViewModel @Inject constructor(
-    private val db: FirebaseFirestore
+    private val db: FirebaseFirestore,
+    private val userRepository: UserRepository
 ) : ViewModel() {
 
     private val _waterMeterDetails = MutableStateFlow<WaterMeterDetailsData?>(null)
@@ -36,35 +39,101 @@ class WaterMeterDetailsViewModel @Inject constructor(
         _isLoading.value = true
         viewModelScope.launch {
             try {
-                val documentSnapshot = db.collection("globalSettings")
-                    .document("settings")
-                    .get(Source.DEFAULT) // Use Source.SERVER to ensure fresh data
-                    .await()
-                val details = if (documentSnapshot.exists()) {
-                    val data = documentSnapshot.data
-                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
-                    val updatedAt = data?.get("updatedAt") as? Timestamp
-
-                    WaterMeterDetailsData(
-                        lastRead = Timestamp.now(), // Adjust if sourced elsewhere
-                        dueDate = Timestamp.now(),  // Adjust if sourced elsewhere
-                        meterloanFee = 0.0,         // Adjust if sourced elsewhere
-                        penaltyCharge = 0.0,        // Adjust if sourced elsewhere
-                        rateResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        rateCommercial = (ratesByConsumerType?.get("commercial") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        rateIndustrial = (ratesByConsumerType?.get("industrial") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        rateInstitutional = (ratesByConsumerType?.get("institutional") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        penaltyResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        penaltyCommercial = (ratesByConsumerType?.get("commercial") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        penaltyIndustrial = (ratesByConsumerType?.get("industrial") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        penaltyInstitutional = (ratesByConsumerType?.get("institutional") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        updatedAt = updatedAt
-                    )
-                } else {
-                    WaterMeterDetailsData() // Use no-arg constructor for defaults
+                val userEmail = userRepository.getCurrentUserEmail()
+                if (userEmail == null) {
+                    _error.value = "User not logged in"
+                    _waterMeterDetails.value = null
+                    _isLoading.value = false
+                    return@launch
                 }
-                _waterMeterDetails.value = details
-                _error.value = if (details == null) "Water meter details not found" else null
+
+                val userResult = userRepository.fetchUserDataByEmail(userEmail)
+                if (userResult.isFailure) {
+                    _error.value = "Failed to fetch user data: ${userResult.exceptionOrNull()?.message}"
+                    _waterMeterDetails.value = null
+                    _isLoading.value = false
+                    return@launch
+                }
+
+                val userData = userResult.getOrNull()
+                val barangay = userData?.barangay
+                if (barangay.isNullOrBlank()) {
+                    _error.value = "User barangay not set"
+                    _waterMeterDetails.value = null
+                    _isLoading.value = false
+                    return@launch
+                }
+
+                val source = if (NetworkUtils.isNetworkAvailable(db.app.applicationContext)) Source.DEFAULT else Source.CACHE
+                val billingPeriodSnapshot = db.collection("barangayBillingPeriods")
+                    .document(barangay)
+                    .get(source)
+                    .await()
+
+                if (!billingPeriodSnapshot.exists()) {
+                    _error.value = "Billing period not found for barangay: $barangay"
+                    _waterMeterDetails.value = null
+                    _isLoading.value = false
+                    return@launch
+                }
+
+                val billingPeriodData = billingPeriodSnapshot.data
+                val startDate = billingPeriodData?.get("startDate") as? Timestamp
+                val dueDate = billingPeriodData?.get("dueDate") as? Timestamp
+                if (startDate == null || dueDate == null) {
+                    _error.value = "Invalid billing period data for barangay: $barangay"
+                    _waterMeterDetails.value = null
+                    _isLoading.value = false
+                    return@launch
+                }
+
+                val settingsSnapshot = db.collection("globalSettings")
+                    .document("setting")
+                    .get(source)
+                    .await()
+
+                if (settingsSnapshot.exists()) {
+                    val data = settingsSnapshot.data
+                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
+                    Log.d("WaterMeterDetailsViewModel", "Fetched rates: $ratesByConsumerType")
+
+                    // Safely convert rates to Double
+                    fun getRate(type: String, key: String): Double {
+                        val rateMap = ratesByConsumerType?.get(type) as? Map<String, Any>
+                        val value = rateMap?.get(key)
+                        return when (value) {
+                            is Double -> value
+                            is Long -> value.toDouble()
+                            is Int -> value.toDouble()
+                            else -> {
+                                Log.e("WaterMeterDetailsViewModel", "Invalid $key for $type: $value")
+                                0.0
+                            }
+                        }
+                    }
+
+                    val details = WaterMeterDetailsData(
+                        lastRead = startDate,
+                        dueDate = dueDate,
+                        meterloanFee = 0.0,
+                        penaltyCharge = 0.0,
+                        rateResidential = getRate("residential", "waterRate"),
+                        rateCommercial = getRate("commercial", "waterRate"),
+                        rateIndustrial = getRate("industrial", "waterRate"),
+                        rateInstitutional = getRate("institutional", "waterRate"),
+                        penaltyResidential = getRate("residential", "penaltyRate"),
+                        penaltyCommercial = getRate("commercial", "penaltyRate"),
+                        penaltyIndustrial = getRate("industrial", "penaltyRate"),
+                        penaltyInstitutional = getRate("institutional", "penaltyRate"),
+                        updatedAt = data?.get("updatedAt") as? Timestamp
+                    )
+                    Log.d("WaterMeterDetailsViewModel", "Created WaterMeterDetailsData: $details")
+                    _waterMeterDetails.value = details
+                    _error.value = null
+                } else {
+                    _error.value = "Global settings not found"
+                    _waterMeterDetails.value = null
+                }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to fetch water meter details"
                 _waterMeterDetails.value = null

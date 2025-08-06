@@ -232,7 +232,15 @@ fun InnerCard(
     clickableStatus: Boolean = true,
     navController: NavController
 ) {
-    var  titleFontsize: TextUnit = 50.sp
+    val titleFontSize = if (cardRoute.isEmpty() && !clickableStatus) {
+        when {
+            title.length > 6 -> 30.sp // Very long barangay name
+            title.length > 5 -> 48.sp  // Moderately long barangay name
+            else -> 52.sp              // Short barangay name
+        }
+    } else {
+        52.sp // Default font size for other cards (unread, read, penalty)
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -252,10 +260,12 @@ fun InnerCard(
             Text(
                 text = title,
                 lineHeight = 36.sp,
-                fontSize = titleFontsize,
+                fontSize = titleFontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = content,
@@ -296,9 +306,8 @@ fun InnerCard(
 
 //dashboard (billing period cards)
 @Composable
-fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel()) {
-
-    val waterMeterDetails by billingPeriodViewModel.waterMeterDetails.collectAsStateWithLifecycle()
+fun BillingPeriod(waterMeterDetailsViewModel: WaterMeterDetailsViewModel) {
+    val waterMeterDetails by waterMeterDetailsViewModel.waterMeterDetails.collectAsStateWithLifecycle()
 
     Card(
         modifier = Modifier
@@ -312,9 +321,9 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            // Left date section
+            // Left date section (Last Read Date)
             Card(
                 modifier = Modifier
                     .width(164.dp)
@@ -323,27 +332,26 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onPrimary)
             ) {
-                Box(modifier = Modifier.fillMaxSize()){
+                Box(modifier = Modifier.fillMaxSize()) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ){
-                        Row (
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
-                        ){
+                        ) {
                             Text(
-                                text = "${waterMeterDetails?.billingPeriodDayFrom}",
+                                text = "${waterMeterDetails?.billingPeriodDayFrom ?: "N/A"}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 52.sp,
                                 modifier = Modifier.alignByBaseline().padding(top = 8.dp)
                             )
                             Text(
-                                text = "${waterMeterDetails?.billingPeriodMonthFrom}\n${waterMeterDetails?.billingPeriodYearFrom}",
+                                text = "${waterMeterDetails?.billingPeriodMonthFrom ?: "N/A"}\n${waterMeterDetails?.billingPeriodYearFrom ?: "N/A"}",
                                 fontSize = 16.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 17.dp)
@@ -362,7 +370,7 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 modifier = Modifier.padding(bottom = 10.dp)
             )
 
-            // Right date section
+            // Right date section (Due Date)
             Card(
                 modifier = Modifier
                     .width(175.dp)
@@ -371,26 +379,27 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
-                Box(modifier = Modifier.fillMaxSize()){
-                    Box(modifier = Modifier
-                        .fillMaxSize(),
-                        contentAlignment = Alignment.Center){
-                        Row (
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
-                        ){
+                        ) {
                             Text(
-                                text = "${waterMeterDetails?.billingPeriodDayTo}",
+                                text = "${waterMeterDetails?.billingPeriodDayTo ?: "N/A"}",
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 52.sp,
                                 modifier = Modifier.alignByBaseline().padding(top = 8.dp)
                             )
                             Text(
-                                text = "${waterMeterDetails?.billingPeriodMonthTo}"+"\n"+"${waterMeterDetails?.billingPeriodYearTo}",
+                                text = "${waterMeterDetails?.billingPeriodMonthTo ?: "N/A"}\n${waterMeterDetails?.billingPeriodYearTo ?: "N/A"}",
                                 fontSize = 16.sp,
                                 lineHeight = 22.sp,
                                 color = MaterialTheme.colorScheme.onPrimary,
@@ -404,7 +413,6 @@ fun BillingPeriod(billingPeriodViewModel: WaterMeterDetailsViewModel = viewModel
         }
     }
 }
-
 @Composable
 fun LoadingScreen(modifier: Modifier = Modifier) {
     Box(

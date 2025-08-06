@@ -109,7 +109,7 @@ fun UnreadMeter(
                         ListCard(
                             label = consumer.consumerName,
                             secondText = consumer.barangay,
-                            thirdText = consumer.consumerID,
+                            thirdText = consumer.consumerId,
                             image = R.drawable.logo,
                             icon = null,
                             uniqueReadingRoute = Routes.meterreading,
@@ -201,14 +201,14 @@ fun ReadMeter(
                         ListCard(
                             label = consumer.consumerName,
                             secondText = consumer.barangay,
-                            thirdText = consumer.consumerID,
+                            thirdText = consumer.consumerId,
                             image = R.drawable.logo,
                             icon = null,
                             uniqueReadingRoute = consumer.readingID?.let { readingID ->
                                 Log.d("ReadMeter", "Navigating to MeterReadingDetails with readingID: $readingID")
                                 "${Routes.readingdetails}/$readingID"
                             } ?: run {
-                                Log.e("ReadMeter", "No readingID for consumer: ${consumer.consumerName} (${consumer.consumerID})")
+                                Log.e("ReadMeter", "No readingID for consumer: ${consumer.consumerName} (${consumer.consumerId})")
                                 Toast.makeText(
                                     context,
                                     "No meter reading available for ${consumer.consumerName}",

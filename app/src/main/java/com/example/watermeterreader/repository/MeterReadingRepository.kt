@@ -5,9 +5,12 @@ import android.util.Log
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.room.meterreading.MeterReadingDao
+import com.example.watermeterreader.room.meterreading.MeterReadingEntity
 import com.example.watermeterreader.room.meterreading.toEntity
 import com.example.watermeterreader.room.meterreading.toMeterReadingData
 import com.example.watermeterreader.utils.NetworkUtils
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
@@ -17,7 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import java.sql.Timestamp
+
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
@@ -29,12 +32,50 @@ class MeterReadingRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
     val meterReadingDao: MeterReadingDao,
     internal val context: Context,
-    private val consumerRepository: ConsumerRepository
+    private val consumerRepository: ConsumerRepository,
+    private val auth: FirebaseAuth
 ) {
     private val readingsCollection = firestore.collection("meterReadings")
     internal val consumersCollection = firestore.collection("consumers")
     private var lastLocalDeletedCount = 0
     private var lastFirestoreDeletedCount = 0
+
+    suspend fun saveReading(reading: MeterReadingEntity): Result<String> {
+        return withContext(Dispatchers.IO) {
+            val localGeneratedReadingId = reading.readingID
+            try {
+                withContext(NonCancellable) {
+                    meterReadingDao.insert(reading)
+                    Log.d("MeterReadingRepository", "Reading saved locally with temp ID: $localGeneratedReadingId")
+                }
+            } catch (e: Exception) {
+                Log.e("MeterReadingRepository", "Error saving reading locally", e)
+                return@withContext Result.failure(e)
+            }
+
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                try {
+                    val meterReadingData = reading.toMeterReadingData()
+                    val firestoreReadingId = readingsCollection.document().id
+                    val finalReadingData = meterReadingData.copy(readingID = firestoreReadingId)
+                    Log.d("MeterReadingRepository", "Preparing to save to Firestore: ID=$firestoreReadingId, barangay=${finalReadingData.barangay}, readByUserId=${finalReadingData.readByUserId}")
+
+                    readingsCollection.document(firestoreReadingId).set(finalReadingData).await()
+                    withContext(NonCancellable) {
+                        meterReadingDao.updateIdAndMarkAsSynced(localGeneratedReadingId, firestoreReadingId)
+                    }
+                    Log.d("MeterReadingRepository", "Reading saved to Firestore: $firestoreReadingId")
+                    return@withContext Result.success(firestoreReadingId)
+                } catch (e: Exception) {
+                    Log.e("MeterReadingRepository", "Saved locally (ID: $localGeneratedReadingId), but Firestore sync failed: ${e.message}")
+                    return@withContext Result.success(localGeneratedReadingId)
+                }
+            } else {
+                Log.d("MeterReadingRepository", "Saved locally (ID: $localGeneratedReadingId), network unavailable")
+                return@withContext Result.success(localGeneratedReadingId)
+            }
+        }
+    }
 
     suspend fun saveReadingAndUpdateConsumer(
         meterReadingData: MeterReadingData,
@@ -42,32 +83,49 @@ class MeterReadingRepository @Inject constructor(
         newLastRecordedReadingForConsumer: Int
     ): Result<MeterReadingData> {
         return withContext(Dispatchers.IO) {
-            val consumerSnapshot = consumersCollection.document(consumerDocumentId).get(Source.CACHE).await()
-            val consumer = consumerSnapshot.toObject(Consumer::class.java)
-
-            if (consumer == null) {
-                Log.e("MeterReadingRepository", "Consumer not found for document ID: $consumerDocumentId")
-                return@withContext Result.failure(Exception("Consumer not found for $consumerDocumentId"))
+            val consumerId = meterReadingData.consumerId
+            val consumerQuerySnapshot = try {
+                consumersCollection
+                    .whereEqualTo("consumerId", consumerId)
+                    .get(Source.CACHE)
+                    .await()
+            } catch (e: Exception) {
+                Log.w("MeterReadingRepository", "Cache miss for consumerId $consumerId: ${e.message}")
+                try {
+                    consumersCollection
+                        .whereEqualTo("consumerId", consumerId)
+                        .get(Source.SERVER)
+                        .await()
+                } catch (serverError: Exception) {
+                    Log.e("MeterReadingRepository", "Failed to fetch consumer with consumerId $consumerId from server: ${serverError.message}")
+                    return@withContext Result.failure(serverError)
+                }
             }
 
-            // Validate consumer serviceAddress
+            if (consumerQuerySnapshot.isEmpty) {
+                Log.e("MeterReadingRepository", "Consumer not found for consumerId: $consumerId")
+                return@withContext Result.failure(Exception("Consumer not found for consumerId $consumerId"))
+            }
+
+            val actualConsumerDocumentId = consumerQuerySnapshot.documents.first().id
+            val consumer = consumerQuerySnapshot.documents.first().toObject(Consumer::class.java)
+                ?: return@withContext Result.failure(Exception("Failed to parse consumer for consumerId $consumerId"))
+
             if (consumer.barangay.isBlank()) {
-                Log.e("MeterReadingRepository", "Consumer $consumerDocumentId has empty serviceAddress")
-                return@withContext Result.failure(Exception("Consumer service address is empty"))
+                Log.e("MeterReadingRepository", "Consumer $consumerId has empty barangay")
+                return@withContext Result.failure(Exception("Consumer barangay is empty"))
             }
 
             val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                 .format(meterReadingData.readingDate.toDate())
 
             val localGeneratedReadingId = UUID.randomUUID().toString()
-
-            // Use meterReadingData.serviceAddress if non-empty, else consumer.serviceAddress
             val readingDataWithTempIdAndAddress = meterReadingData.copy(
                 readingID = localGeneratedReadingId,
                 barangay = meterReadingData.barangay.ifEmpty { consumer.barangay },
                 readByUserId = meterReadingData.readByUserId
             )
-            Log.d("MeterReadingRepository", "Saving reading with serviceAddress: ${readingDataWithTempIdAndAddress.barangay}, readByUserId: ${readingDataWithTempIdAndAddress.readByUserId}")
+            Log.d("MeterReadingRepository", "Saving reading with barangay: ${readingDataWithTempIdAndAddress.barangay}, readByUserId: ${readingDataWithTempIdAndAddress.readByUserId}")
 
             val localReadingEntity = readingDataWithTempIdAndAddress.toEntity(
                 consumer = consumer,
@@ -88,11 +146,17 @@ class MeterReadingRepository @Inject constructor(
 
             if (NetworkUtils.isNetworkAvailable(context)) {
                 try {
+                    val readingMillis = readingDataWithTempIdAndAddress.readingDate.toDate().time
+                    val lowerBoundSeconds = (readingMillis - 60_000) / 1000
+                    val upperBoundSeconds = (readingMillis + 300_000) / 1000
+                    val lowerBoundNanos = ((readingMillis - 60_000) % 1000 * 1_000_000).toInt()
+                    val upperBoundNanos = ((readingMillis + 300_000) % 1000 * 1_000_000).toInt()
+
                     val recentReadings = readingsCollection
-                        .whereEqualTo("consumerID", readingDataWithTempIdAndAddress.consumerID)
+                        .whereEqualTo("consumerId", readingDataWithTempIdAndAddress.consumerId)
                         .whereEqualTo("presentReading", readingDataWithTempIdAndAddress.presentReading)
-                        .whereGreaterThan("readingDate", Timestamp(readingDataWithTempIdAndAddress.readingDate.toDate().time - 60_000))
-                        .whereLessThanOrEqualTo("readingDate", Timestamp(readingDataWithTempIdAndAddress.readingDate.toDate().time + 300_000))
+                        .whereGreaterThan("readingDate", Timestamp(lowerBoundSeconds, lowerBoundNanos))
+                        .whereLessThanOrEqualTo("readingDate", Timestamp(upperBoundSeconds, upperBoundNanos))
                         .limit(1)
                         .get(Source.DEFAULT)
                         .await()
@@ -104,22 +168,23 @@ class MeterReadingRepository @Inject constructor(
                             withContext(NonCancellable) {
                                 meterReadingDao.updateIdAndMarkAsSynced(localGeneratedReadingId, existingFirestoreReading.readingID)
                             }
-                            consumerRepository.refreshConsumerAfterSync(consumerDocumentId)
+                            consumerRepository.refreshConsumerAfterSync(actualConsumerDocumentId)
                             return@withContext Result.success(existingFirestoreReading)
                         }
                     }
                     val firestoreReadingId = readingsCollection.document().id
                     val finalReadingDataForFirestore = readingDataWithTempIdAndAddress.copy(readingID = firestoreReadingId)
-                    Log.d("MeterReadingRepository", "Preparing to save to Firestore: ID=$firestoreReadingId, serviceAddress=${finalReadingDataForFirestore.barangay}, readByUserId=${finalReadingDataForFirestore.readByUserId}")
+                    Log.d("MeterReadingRepository", "Preparing to save to Firestore: ID=$firestoreReadingId, barangay=${finalReadingDataForFirestore.barangay}, readByUserId=${finalReadingDataForFirestore.readByUserId}")
 
                     firestore.runTransaction { transaction ->
                         val newReadingRef = readingsCollection.document(firestoreReadingId)
                         transaction.set(newReadingRef, finalReadingDataForFirestore)
                         transaction.update(
-                            consumersCollection.document(consumerDocumentId),
+                            consumersCollection.document(actualConsumerDocumentId),
                             mapOf(
-                                "lastRecordedReading" to newLastRecordedReadingForConsumer,
-                                "lastReadingDate" to finalReadingDataForFirestore.readingDate
+                                "previousReading" to finalReadingDataForFirestore.previousReading,
+                                "lastReadingDate" to finalReadingDataForFirestore.readingDate,
+                                "presentReading" to finalReadingDataForFirestore.presentReading
                             )
                         )
                     }.await()
@@ -127,12 +192,11 @@ class MeterReadingRepository @Inject constructor(
                     withContext(NonCancellable) {
                         meterReadingDao.updateIdAndMarkAsSynced(localGeneratedReadingId, firestoreReadingId)
                     }
-                    consumerRepository.refreshConsumerAfterSync(consumerDocumentId)
+                    consumerRepository.refreshConsumerAfterSync(actualConsumerDocumentId)
                     Log.d("MeterReadingRepository", "Reading saved to Firestore: $firestoreReadingId and local record updated.")
                     return@withContext Result.success(finalReadingDataForFirestore)
-
                 } catch (e: Exception) {
-                    Log.e("MeterReadingRepository", "Saved locally (ID: $localGeneratedReadingId), but Firestore sync failed during save. Will sync later.", e)
+                    Log.e("MeterReadingRepository", "Saved locally (ID: $localGeneratedReadingId), but Firestore sync failed during save: ${e.message}")
                     return@withContext Result.success(readingDataWithTempIdAndAddress)
                 }
             } else {
@@ -142,23 +206,23 @@ class MeterReadingRepository @Inject constructor(
         }
     }
 
-    suspend fun getReadingsForConsumer(consumerID: String): Result<List<MeterReadingData>> {
+    suspend fun getReadingsForConsumer(consumerId: String): Result<List<MeterReadingData>> {
         return withContext(Dispatchers.IO) {
             try {
                 // Try local database first
-                val localConsumerReadings = meterReadingDao.getReadingsForConsumerAccount(consumerID)
+                val localConsumerReadings = meterReadingDao.getReadingsForConsumerAccount(consumerId)
                     .first()
                     .map { it.toMeterReadingData() }
                 if (localConsumerReadings.isNotEmpty()) {
-                    Log.d("MeterReadingRepository", "Fetched ${localConsumerReadings.size} readings for $consumerID from local DB")
+                    Log.d("MeterReadingRepository", "Fetched ${localConsumerReadings.size} readings for $consumerId from local DB")
                     return@withContext Result.success(localConsumerReadings)
                 }
 
                 // Fetch from Firestore with appropriate source
                 val source = if (NetworkUtils.isNetworkAvailable(context)) Source.DEFAULT else Source.CACHE
-                Log.d("MeterReadingRepository", "No local readings for $consumerID, fetching from Firestore with source: $source")
+                Log.d("MeterReadingRepository", "No local readings for $consumerId, fetching from Firestore with source: $source")
                 val querySnapshot = readingsCollection
-                    .whereEqualTo("consumerID", consumerID)
+                    .whereEqualTo("consumerId", consumerId)
                     .orderBy("readingDate", Query.Direction.DESCENDING)
                     .get(source)
                     .await()
@@ -167,22 +231,22 @@ class MeterReadingRepository @Inject constructor(
                 // Cache Firestore results locally if online
                 if (source == Source.DEFAULT) {
                     firestoreReadings.forEach { reading ->
-                        val consumer = consumersCollection.document(consumerID).get(Source.DEFAULT).await()
+                        val consumer = consumersCollection.document(consumerId).get(Source.DEFAULT).await()
                             .toObject(Consumer::class.java)
                         if (consumer != null) {
                             val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                                 .format(reading.readingDate.toDate())
                             withContext(NonCancellable) {
                                 meterReadingDao.insert(reading.toEntity(consumer, billingPeriod))
-                                consumerRepository.refreshConsumerAfterSync(consumerID)
+                                consumerRepository.refreshConsumerAfterSync(consumerId)
                             }
                         }
                     }
-                    Log.d("MeterReadingRepository", "Fetched ${firestoreReadings.size} readings for $consumerID from Firestore")
+                    Log.d("MeterReadingRepository", "Fetched ${firestoreReadings.size} readings for $consumerId from Firestore")
                 }
                 Result.success(firestoreReadings)
             } catch (e: Exception) {
-                Log.e("MeterReadingRepository", "Error fetching readings for $consumerID", e)
+                Log.e("MeterReadingRepository", "Error fetching readings for $consumerId", e)
                 Result.failure(e)
             }
         }
@@ -205,14 +269,14 @@ class MeterReadingRepository @Inject constructor(
                 val firestoreReading = documentSnapshot.toObject(MeterReadingData::class.java)
 
                 if (firestoreReading != null) {
-                    val consumer = consumersCollection.document(firestoreReading.consumerID).get(source).await()
+                    val consumer = consumersCollection.document(firestoreReading.consumerId).get(source).await()
                         .toObject(Consumer::class.java)
                     if (consumer != null) {
                         val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                             .format(firestoreReading.readingDate.toDate())
                         withContext(NonCancellable) {
                             meterReadingDao.insert(firestoreReading.toEntity(consumer, billingPeriod, isSyncedStatus = true, localIdToUse = firestoreReading.readingID))
-                            consumerRepository.refreshConsumerAfterSync(firestoreReading.consumerID)
+                            consumerRepository.refreshConsumerAfterSync(firestoreReading.consumerId)
                         }
                         Log.d("MeterReadingRepository", "Fetched reading $readingID from Firestore and cached locally.")
                     }
@@ -228,24 +292,28 @@ class MeterReadingRepository @Inject constructor(
         }
     }
 
-    suspend fun getAllReadings(userAreaOffice: String? = null, pageSize: Int = 50, page: Int = 0, source: Source = Source.CACHE): Result<List<MeterReadingData>> {
+    suspend fun getAllReadings(
+        barangay: String? = null,
+        pageSize: Int = 50,
+        page: Int = 0,
+        minTimestamp: Long = 0L,
+        source: Source = Source.CACHE
+    ): Result<List<MeterReadingData>> {
         return withContext(Dispatchers.IO) {
-            val isAreaSpecific = !userAreaOffice.isNullOrBlank()
+            val isAreaSpecific = !barangay.isNullOrBlank()
             var localReadings: List<MeterReadingData> = emptyList()
             var localError: Exception? = null
 
             try {
                 val readingsFlow = if (isAreaSpecific) {
-                    Log.d("MeterReadingRepository", "Fetching local readings for area: $userAreaOffice")
-                    meterReadingDao.getAllReadingsByArea(userAreaOffice, pageSize, page * pageSize).first()
+                    Log.d("MeterReadingRepository", "Fetching local readings for area: $barangay, after timestamp: $minTimestamp")
+                    meterReadingDao.getAllReadingsByArea(barangay, pageSize, page * pageSize, minTimestamp).first()
                 } else {
-                    Log.d("MeterReadingRepository", "Fetching all local readings")
-                    meterReadingDao.getAllReadings(pageSize, page * pageSize).first()
+                    Log.d("MeterReadingRepository", "Fetching all local readings, after timestamp: $minTimestamp")
+                    meterReadingDao.getAllReadings(pageSize, page * pageSize, minTimestamp).first()
                 }
-                localReadings = readingsFlow
-                    .filter { it.barangay.isNotEmpty() }
-                    .map { it.toMeterReadingData() }
-                Log.d("MeterReadingRepository", "Fetched ${localReadings.size} readings from local DB (Area: ${userAreaOffice ?: "All"})")
+                localReadings = readingsFlow.map { it.toMeterReadingData() }
+                Log.d("MeterReadingRepository", "Fetched ${localReadings.size} readings from local DB (Area: ${barangay ?: "All"}, after timestamp: $minTimestamp)")
             } catch (e: Exception) {
                 Log.e("MeterReadingRepository", "Error fetching readings from local DB", e)
                 localError = e
@@ -256,12 +324,14 @@ class MeterReadingRepository @Inject constructor(
                 try {
                     val query = if (isAreaSpecific) {
                         readingsCollection
-                            .whereEqualTo("serviceAddress", userAreaOffice)
+                            .whereEqualTo("barangay", barangay)
+                            .whereGreaterThanOrEqualTo("readingDate", Timestamp(minTimestamp / 1000, 0))
                             .orderBy("readingDate", Query.Direction.DESCENDING)
                             .limit(pageSize.toLong())
                             .startAfter(page * pageSize)
                     } else {
                         readingsCollection
+                            .whereGreaterThanOrEqualTo("readingDate", Timestamp(minTimestamp / 1000, 0))
                             .orderBy("readingDate", Query.Direction.DESCENDING)
                             .limit(pageSize.toLong())
                             .startAfter(page * pageSize)
@@ -272,18 +342,18 @@ class MeterReadingRepository @Inject constructor(
 
                     if (source == Source.DEFAULT) {
                         firestoreReadings.forEach { reading ->
-                            val consumer = consumersCollection.document(reading.consumerID).get(Source.DEFAULT).await()
+                            val consumer = consumersCollection.document(reading.consumerId).get(Source.DEFAULT).await()
                                 .toObject(Consumer::class.java)
                             if (consumer != null) {
                                 val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                                     .format(reading.readingDate.toDate())
                                 withContext(NonCancellable) {
                                     meterReadingDao.insert(reading.toEntity(consumer, billingPeriod))
-                                    consumerRepository.refreshConsumerAfterSync(reading.consumerID)
+                                    consumerRepository.refreshConsumerAfterSync(reading.consumerId)
                                 }
                             }
                         }
-                        Log.d("MeterReadingRepository", "Fetched ${firestoreReadings.size} readings from Firestore")
+                        Log.d("MeterReadingRepository", "Fetched ${firestoreReadings.size} readings from Firestore (after timestamp: $minTimestamp)")
                     }
                 } catch (e: Exception) {
                     Log.e("MeterReadingRepository", "Error fetching readings from Firestore", e)
@@ -293,7 +363,7 @@ class MeterReadingRepository @Inject constructor(
             val combinedReadings = (localReadings + firestoreReadings)
                 .distinctBy {
                     it.readingID.takeIf { id -> id.isNotEmpty() }
-                        ?: "${it.consumerID}-${it.barangay}-${it.readingDate.seconds}-${it.presentReading}"
+                        ?: "${it.consumerId}-${it.barangay}-${it.readingDate.seconds}-${it.presentReading}"
                 }
                 .sortedByDescending { it.readingDate }
             return@withContext if (combinedReadings.isNotEmpty() || localReadings.isNotEmpty()) {
@@ -306,101 +376,102 @@ class MeterReadingRepository @Inject constructor(
         }
     }
 
-    suspend fun syncLocalReadings(areaOffice: String? = null): Result<Pair<Int, Int>> {
-        return withContext(Dispatchers.IO) {
-            if (!NetworkUtils.isNetworkAvailable(context)) {
-                Log.i("MeterReadingRepository", "Sync attempt skipped: Network unavailable.")
-                return@withContext Result.success(0 to 0)
-            }
-            var successfulSyncs = 0
-            var failedSyncs = 0
+    suspend fun syncLocalReadings(): Result<Pair<Int, Int>> {
+        val unsyncedReadings = meterReadingDao.getUnsyncedReadingsList()
+        Log.d("MeterReadingRepository", "Found ${unsyncedReadings.size} unsynced readings for area: ${unsyncedReadings.firstOrNull()?.barangay ?: "unknown"}")
+
+        var successfulSyncs = 0
+        var failedSyncs = 0
+
+        val currentUser = auth.currentUser
+        if (currentUser == null) {
+            Log.e("MeterReadingRepository", "No authenticated user found")
+            return Result.failure(Exception("No authenticated user"))
+        }
+        Log.d("MeterReadingRepository", "Authenticated user: ${currentUser.email}, uid: ${currentUser.uid}")
+
+        Log.d("MeterReadingRepository", "Firestore instance: ${firestore.app.name}, persistence enabled: ${firestore.firestoreSettings.isPersistenceEnabled}")
+
+        for (reading in unsyncedReadings) {
             try {
-                val unsyncedEntities = meterReadingDao.getUnsyncedReadingsList()
-                    .filter { areaOffice == null || it.barangay == areaOffice }
-                if (unsyncedEntities.isEmpty()) {
-                    Log.d("MeterReadingRepository", "No local readings to sync for area: ${areaOffice ?: "All"}")
-                    return@withContext Result.success(0 to 0)
+                val meterReadingData = reading.toMeterReadingData()
+                Log.d("MeterReadingRepository", "Syncing reading ${reading.readingID} with data: $meterReadingData")
+
+                val readingMillis = meterReadingData.readingDate.toDate().time
+                val lowerBoundSeconds = (readingMillis - 60_000) / 1000
+                val upperBoundSeconds = (readingMillis + 300_000) / 1000
+                val lowerBoundNanos = ((readingMillis - 60_000) % 1000 * 1_000_000).toInt()
+                val upperBoundNanos = ((readingMillis + 300_000) % 1000 * 1_000_000).toInt()
+
+                val recentReadings = try {
+                    readingsCollection
+                        .whereEqualTo("consumerId", meterReadingData.consumerId)
+                        .whereEqualTo("presentReading", meterReadingData.presentReading)
+                        .whereGreaterThan("readingDate", Timestamp(lowerBoundSeconds, lowerBoundNanos))
+                        .whereLessThanOrEqualTo("readingDate", Timestamp(upperBoundSeconds, upperBoundNanos))
+                        .limit(1)
+                        .get(Source.DEFAULT)
+                        .await()
+                } catch (e: Exception) {
+                    Log.w("MeterReadingRepository", "Error checking for duplicates: ${e.message}")
+                    continue // Skip to next reading on failure
                 }
-                Log.d("MeterReadingRepository", "Found ${unsyncedEntities.size} unsynced readings for area: ${areaOffice ?: "All"}. Attempting sync...")
-                for (localEntity in unsyncedEntities) {
-                    val localTemporaryId = localEntity.readingID // This is the UUID
-                    val readingDataToSync = localEntity.toMeterReadingData()
-                    try {
-                        val firestoreDuplicateQuery = readingsCollection
-                            .whereEqualTo("consumerAccountNumber", readingDataToSync.consumerID)
-                            .whereEqualTo("presentReading", readingDataToSync.presentReading)
-                            .whereEqualTo("readingDate", readingDataToSync.readingDate)
-                            .limit(1)
-                            .get(Source.DEFAULT)
-                            .await()
 
-                        if (!firestoreDuplicateQuery.isEmpty) {
-                            val existingFirestoreDocId = firestoreDuplicateQuery.documents.first().id
-                            Log.w("MeterReadingRepository", "Duplicate found in Firestore (ID: $existingFirestoreDocId) for local reading (temp ID: $localTemporaryId). Updating local status.")
-                            withContext(NonCancellable) {
-                                meterReadingDao.updateIdAndMarkAsSynced(localTemporaryId, existingFirestoreDocId)
-                            }
-                            consumerRepository.refreshConsumerAfterSync(readingDataToSync.consumerID)
-                            successfulSyncs++
-                            continue
-                        }
-                        // Upload to Firestore
-                        val firestoreNewDocRef = readingsCollection.document()
-                        val firestoreGeneratedId = firestoreNewDocRef.id
-                        val finalReadingForFirestore = readingDataToSync.copy(readingID = firestoreGeneratedId)
-
-                        firestore.runTransaction { transaction ->
-                            transaction.set(firestoreNewDocRef, finalReadingForFirestore)
-                            transaction.update(
-                                consumersCollection.document(finalReadingForFirestore.consumerID),
-                                mapOf(
-                                    "lastRecordedReading" to finalReadingForFirestore.presentReading,
-                                    "lastReadingDate" to finalReadingForFirestore.readingDate
-                                )
-                            )
-                        }.await()
+                if (!recentReadings.isEmpty) {
+                    val existingFirestoreReading = recentReadings.documents.first().toObject(MeterReadingData::class.java)
+                    if (existingFirestoreReading != null) {
+                        Log.w("MeterReadingRepository", "Duplicate reading detected in Firestore: ${existingFirestoreReading.readingID}. Updating local to match.")
                         withContext(NonCancellable) {
-                            meterReadingDao.updateIdAndMarkAsSynced(localTemporaryId, firestoreGeneratedId)
+                            meterReadingDao.updateIdAndMarkAsSynced(reading.readingID, existingFirestoreReading.readingID)
                         }
-                        consumerRepository.refreshConsumerAfterSync(finalReadingForFirestore.consumerID)
                         successfulSyncs++
-                        Log.d("MeterReadingRepository", "Synced local reading (Old temp ID: $localTemporaryId, New Firestore ID: $firestoreGeneratedId)")
-
-                    } catch (syncSingleError: Exception) {
-                        failedSyncs++
-                        Log.e("MeterReadingRepository", "Error syncing reading with temp ID $localTemporaryId", syncSingleError)
+                        continue
                     }
                 }
-                Log.d("MeterReadingRepository", "Sync process finished. Successful: $successfulSyncs, Failed: $failedSyncs")
-                return@withContext Result.success(successfulSyncs to failedSyncs)
+
+                val collectionPath = "meterReadings"
+                val firestoreDoc = firestore.collection(collectionPath).document()
+                Log.d("MeterReadingRepository", "Writing to Firestore path: $collectionPath/${firestoreDoc.id}")
+
+                val finalReadingData = meterReadingData.copy(readingID = firestoreDoc.id)
+                firestoreDoc.set(finalReadingData).await()
+                Log.d("MeterReadingRepository", "Successfully synced reading ${reading.readingID} to ${firestoreDoc.id}")
+
+                withContext(NonCancellable) {
+                    meterReadingDao.updateIdAndMarkAsSynced(reading.readingID, firestoreDoc.id)
+                }
+                successfulSyncs++
             } catch (e: Exception) {
-                Log.e("MeterReadingRepository", "General error during syncLocalReadings", e)
-                return@withContext Result.failure(e)
+                Log.e("MeterReadingRepository", "Error syncing reading with temp ID ${reading.readingID}: ${e.message}", e)
+                failedSyncs++
             }
         }
+
+        Log.d("MeterReadingRepository", "Sync process finished. Successful: $successfulSyncs, Failed: $failedSyncs")
+        return Result.success(Pair(successfulSyncs, failedSyncs))
     }
 
-    suspend fun deleteReadingsForArea(userId: String, areaOffice: String): Result<Unit> {
+    suspend fun deleteReadingsForArea(userId: String, barangay: String): Result<Unit> {
         return withContext(Dispatchers.IO) {
-            if (areaOffice.isBlank()) {
+            if (barangay.isBlank()) {
                 Log.w("MeterReadingRepo", "Area Office is blank. Cannot delete readings.")
                 return@withContext Result.failure(IllegalArgumentException("Area Office must be provided."))
             }
-            Log.d("MeterReadingRepo", "Deleting readings for Area: $areaOffice")
+            Log.d("MeterReadingRepo", "Deleting readings for Area: $barangay")
             lastLocalDeletedCount = 0
             lastFirestoreDeletedCount = 0
             var operationError: Exception? = null
 
             // 1. Delete from Local Database (Room)
             try {
-                val localReadings = meterReadingDao.getAllReadingsByArea(areaOffice).first()
+                val localReadings = meterReadingDao.getAllReadingsByArea(barangay).first()
                 localReadings.forEach { reading ->
                     Log.d("MeterReadingRepo", "Local reading considered: ID=${reading.readingID}, UserID=${reading.readByUserId}, Address=${reading.barangay}")
                 }
-                lastLocalDeletedCount = meterReadingDao.deleteReadingsByArea(areaOffice)
-                Log.d("MeterReadingRepo", "Deleted $lastLocalDeletedCount local readings for Area: $areaOffice")
+                lastLocalDeletedCount = meterReadingDao.deleteReadingsByArea(barangay)
+                Log.d("MeterReadingRepo", "Deleted $lastLocalDeletedCount local readings for Area: $barangay")
             } catch (e: Exception) {
-                Log.e("MeterReadingRepo", "Error deleting local readings for Area: $areaOffice", e)
+                Log.e("MeterReadingRepo", "Error deleting local readings for Area: $barangay", e)
                 operationError = e
             }
 
@@ -408,18 +479,18 @@ class MeterReadingRepository @Inject constructor(
             if (operationError == null && NetworkUtils.isNetworkAvailable(context)) {
                 try {
                     val querySnapshot = readingsCollection
-                        .whereEqualTo("barangay", areaOffice)
+                        .whereEqualTo("barangay", barangay)
                         .get(Source.DEFAULT)
                         .await()
                     if (querySnapshot.isEmpty) {
-                        Log.d("MeterReadingRepo", "No Firestore readings found for Area: $areaOffice")
+                        Log.d("MeterReadingRepo", "No Firestore readings found for Area: $barangay")
                     } else {
                         val batch = firestore.batch()
                         var matchingReadings = 0
                         querySnapshot.documents.forEach { document ->
                             val reading = document.toObject(MeterReadingData::class.java)
                             Log.d("MeterReadingRepo", "Firestore reading considered: ID=${reading?.readingID}, UserID=${reading?.readByUserId}, Address=${reading?.barangay}")
-                            if (reading != null && reading.barangay == areaOffice) {
+                            if (reading != null && reading.barangay == barangay) {
                                 batch.delete(document.reference)
                                 matchingReadings++
                             }
@@ -427,25 +498,25 @@ class MeterReadingRepository @Inject constructor(
                         if (matchingReadings > 0) {
                             batch.commit().await()
                             lastFirestoreDeletedCount = matchingReadings
-                            Log.d("MeterReadingRepo", "Deleted $lastFirestoreDeletedCount Firestore readings for Area: $areaOffice")
+                            Log.d("MeterReadingRepo", "Deleted $lastFirestoreDeletedCount Firestore readings for Area: $barangay")
                         } else {
-                            Log.d("MeterReadingRepo", "No Firestore readings matched Area: $areaOffice")
+                            Log.d("MeterReadingRepo", "No Firestore readings matched Area: $barangay")
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e("MeterReadingRepo", "Error deleting Firestore readings for Area: $areaOffice", e)
+                    Log.e("MeterReadingRepo", "Error deleting Firestore readings for Area: $barangay", e)
                     operationError = e
                 }
             } else if (operationError == null && !NetworkUtils.isNetworkAvailable(context)) {
-                Log.w("MeterReadingRepo", "Device offline. Local deletion ($lastLocalDeletedCount rows) completed, but Firestore deletion skipped for Area: $areaOffice")
+                Log.w("MeterReadingRepo", "Device offline. Local deletion ($lastLocalDeletedCount rows) completed, but Firestore deletion skipped for Area: $barangay")
             }
 
             // 3. Return Result
             return@withContext if (operationError != null) {
-                Log.e("MeterReadingRepo", "Deletion failed for Area: $areaOffice. Error: ${operationError.message}")
+                Log.e("MeterReadingRepo", "Deletion failed for Area: $barangay. Error: ${operationError.message}")
                 Result.failure(operationError)
             } else {
-                Log.d("MeterReadingRepo", "Deletion completed. Local rows deleted: $lastLocalDeletedCount, Firestore rows deleted: $lastFirestoreDeletedCount for Area: $areaOffice")
+                Log.d("MeterReadingRepo", "Deletion completed. Local rows deleted: $lastLocalDeletedCount, Firestore rows deleted: $lastFirestoreDeletedCount for Area: $barangay")
                 Result.success(Unit)
             }
         }

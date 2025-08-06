@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.net.toUri
 import com.example.watermeterreader.model.Admin
+import com.example.watermeterreader.model.PasswordResetNotification
 import com.example.watermeterreader.model.UserData
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
@@ -17,10 +19,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.util.UUID
 
 object FirestoreUserCollection {
     const val READERS = "readers"
     const val USERS = "users"
+    const val NOTIFICATIONS = "notifications"
+    const val GLOBAL_DOCUMENT = "global"
+    const val PASSWORD_REQUEST = "passwordRequest"
 }
 
 @Singleton
@@ -131,6 +137,12 @@ class UserRepository @Inject constructor(
             return Result.failure(Exception("Admin email not found or is blank"))
         }
         return try {
+            // Save notification to Firestore
+            val notificationResult = savePasswordResetNotification(userEmail, name)
+            if (notificationResult.isFailure) {
+                return Result.failure(notificationResult.exceptionOrNull() ?: Exception("Failed to save password reset notification"))
+            }
+
             val subject = "Password Reset Request for $name's Water Meter Reader Account"
             val message = """
                 Dear Administrator,
@@ -138,7 +150,7 @@ class UserRepository @Inject constructor(
                 This message is to inform you that a password reset request has been initiated for a Water Meter Reader account.
             
                 Account Email: $userEmail
-                Registered User Name: $name
+                Name: $name
             
                 We kindly request your assistance in guiding the user through the password recovery procedures.
             
@@ -177,6 +189,32 @@ class UserRepository @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e("UserRepository", "Error sending password reset request for $userEmail", e)
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun savePasswordResetNotification(
+        userEmail: String,
+        name: String
+    ): Result<Unit> {
+        return try {
+            val notification = PasswordResetNotification(
+                notificationId = UUID.randomUUID().toString(),
+                userEmail = userEmail,
+                userName = name,
+                timestamp = Timestamp.now(),
+                status = "pending"
+            )
+            db.collection(FirestoreUserCollection.NOTIFICATIONS)
+                .document(FirestoreUserCollection.GLOBAL_DOCUMENT)
+                .collection(FirestoreUserCollection.PASSWORD_REQUEST)
+                .document(notification.notificationId)
+                .set(notification)
+                .await()
+            Log.d("UserRepository", "Password reset notification saved for user: $userEmail, notificationId: ${notification.notificationId}")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("UserRepository", "Error saving password reset notification for $userEmail", e)
             Result.failure(e)
         }
     }

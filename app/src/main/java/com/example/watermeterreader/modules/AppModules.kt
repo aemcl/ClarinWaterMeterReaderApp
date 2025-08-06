@@ -13,6 +13,7 @@ import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDatabase
 import com.example.watermeterreader.room.notifications.SyncNotificationDao
 import com.google.firebase.auth.FirebaseAuth
+import com.example.watermeterreader.utils.PreferencesManager
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import dagger.Module
@@ -35,6 +36,12 @@ object AppModules {
     @Singleton
     fun provideFirebaseAuth(): FirebaseAuth {
         return FirebaseAuth.getInstance()
+    }
+
+    @Provides
+    @Singleton
+    fun providePreferencesManager(@ApplicationContext context: Context): PreferencesManager {
+        return PreferencesManager(context)
     }
 
     @Provides
@@ -66,9 +73,10 @@ object AppModules {
         firestore: FirebaseFirestore,
         localDao: MeterReadingDao,
         context: Context,
-        consumerRepository: ConsumerRepository
+        consumerRepository: ConsumerRepository,
+        auth: FirebaseAuth
     ): MeterReadingRepository {
-        return MeterReadingRepository(firestore, localDao, context, consumerRepository)
+        return MeterReadingRepository(firestore, localDao, context, consumerRepository, auth)
     }
 
     @Provides

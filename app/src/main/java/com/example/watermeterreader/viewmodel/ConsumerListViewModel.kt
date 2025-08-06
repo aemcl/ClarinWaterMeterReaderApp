@@ -91,15 +91,15 @@ class ConsumerListViewModel @Inject constructor(
         }
     }
 
-    fun fetchConsumers(meterReaderAreaOffice: String) {
+    fun fetchConsumers(meterReaderBarangay: String) {
         _isLoading.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val source = if (NetworkUtils.isNetworkAvailable(context)) Source.DEFAULT else Source.CACHE
-                consumerRepository.searchConsumersByQuery("", meterReaderAreaOffice, source).onSuccess { consumers ->
+                consumerRepository.searchConsumersByQuery("", meterReaderBarangay, source).onSuccess { consumers ->
                     _consumerList.value = consumers
                     Log.d("ConsumerListViewModel", "Fetched ${consumers.size} total consumers from source: $source")
-                    updateFilteredLists(consumers, meterReaderAreaOffice)
+                    updateFilteredLists(consumers, meterReaderBarangay)
                 }.onFailure { e ->
                     _error.value = e.message ?: "Failed to fetch consumers"
                     clearConsumerLists()
@@ -126,9 +126,9 @@ class ConsumerListViewModel @Inject constructor(
                     onSuccess = { userData ->
                         _currentUserData.value = userData
                         if (userData != null) {
-                            val areaOffice = userData.barangay
-                            if (areaOffice.isNotBlank()) {
-                                fetchConsumers(areaOffice)
+                            val barangay = userData.barangay
+                            if (barangay.isNotBlank()) {
+                                fetchConsumers(barangay)
                             } else {
                                 _error.value = "User's barangay is not set"
                                 clearConsumerLists()
@@ -154,17 +154,40 @@ class ConsumerListViewModel @Inject constructor(
         withContext(Dispatchers.IO) {
             val source = if (NetworkUtils.isNetworkAvailable(context)) Source.DEFAULT else Source.CACHE
             try {
-                val waterMeterDetailsSnapshot = db.collection("globalSettings")
-                    .document("settings")
+                // Fetch billing period details from barangayBillingPeriods
+                val billingPeriodSnapshot = db.collection("barangayBillingPeriods")
+                    .document(meterReaderAreaOffice)
                     .get(source)
                     .await()
-                val data = waterMeterDetailsSnapshot.data
-                val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
-                val updatedAt = data?.get("updatedAt") as? Timestamp
-                val waterMeterDetails = if (waterMeterDetailsSnapshot.exists()) {
+
+                if (!billingPeriodSnapshot.exists()) {
+                    _error.value = "Billing period not found for barangay: $meterReaderAreaOffice"
+                    clearConsumerLists()
+                    return@withContext
+                }
+
+                val billingPeriodData = billingPeriodSnapshot.data
+                val billingPeriodFrom = billingPeriodData?.get("startDate") as? Timestamp
+                val billingPeriodTo = billingPeriodData?.get("dueDate") as? Timestamp
+                if (billingPeriodFrom == null || billingPeriodTo == null) {
+                    _error.value = "Invalid billing period data for barangay: $meterReaderAreaOffice"
+                    clearConsumerLists()
+                    return@withContext
+                }
+
+                // Fetch rates from globalSettings
+                val settingsSnapshot = db.collection("globalSettings")
+                    .document("setting")
+                    .get(source)
+                    .await()
+
+                val waterMeterDetails = if (settingsSnapshot.exists()) {
+                    val data = settingsSnapshot.data
+                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
+                    val updatedAt = data?.get("updatedAt") as? Timestamp
                     WaterMeterDetailsData(
-                        lastRead = Timestamp.now(), // Adjust if sourced elsewhere
-                        dueDate = Timestamp.now(),
+                        lastRead = billingPeriodFrom,
+                        dueDate = billingPeriodTo,
                         meterloanFee = 0.0,
                         penaltyCharge = 0.0,
                         rateResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
@@ -178,11 +201,11 @@ class ConsumerListViewModel @Inject constructor(
                         updatedAt = updatedAt
                     )
                 } else {
-                    WaterMeterDetailsData()
+                    _error.value = "Global settings not found"
+                    clearConsumerLists()
+                    return@withContext
                 }
 
-                val billingPeriodFrom = waterMeterDetails.lastRead
-                val billingPeriodTo = waterMeterDetails.dueDate
                 val unread = mutableListOf<Consumer>()
                 val read = mutableListOf<Consumer>()
                 val penalty = mutableListOf<Consumer>()
@@ -193,7 +216,7 @@ class ConsumerListViewModel @Inject constructor(
                     try {
                         if (consumer.barangay.equals(meterReaderAreaOffice, ignoreCase = true)) {
                             // Use MeterReadingRepository to fetch readings from local DB or Firestore
-                            val readingsResult = meterReadingRepository.getReadingsForConsumer(consumer.consumerID)
+                            val readingsResult = meterReadingRepository.getReadingsForConsumer(consumer.consumerId)
                             val latestReading = readingsResult.getOrNull()?.firstOrNull { reading ->
                                 reading.readingDate.toDate().time in billingPeriodFrom.toDate().time..billingPeriodTo.toDate().time
                             }
@@ -201,16 +224,16 @@ class ConsumerListViewModel @Inject constructor(
                                 unread.add(consumer)
                             } else {
                                 read.add(consumer.copy(readingID = latestReading.readingID))
-                                readingIds[consumer.consumerID] = latestReading.readingID
+                                readingIds[consumer.consumerId] = latestReading.readingID
                             }
                             if (consumer.otherCharges > 0) {
                                 penalty.add(consumer.copy(readingID = latestReading?.readingID))
                             }
                         } else {
-                            Log.d("ConsumerListViewModel", "Consumer ${consumer.consumerID} skipped, barangay ${consumer.barangay} does not match $meterReaderAreaOffice")
+                            Log.d("ConsumerListViewModel", "Consumer ${consumer.consumerId} skipped, barangay ${consumer.barangay} does not match $meterReaderAreaOffice")
                         }
                     } catch (e: Exception) {
-                        Log.e("ConsumerListViewModel", "Error processing readings for consumer ${consumer.consumerID}", e)
+                        Log.e("ConsumerListViewModel", "Error processing readings for consumer ${consumer.consumerId}", e)
                     }
                 }
 
@@ -219,8 +242,8 @@ class ConsumerListViewModel @Inject constructor(
                 _penaltyConsumers.value = penalty
                 Log.d("ConsumerListViewModel", "Updated lists - Unread: ${unread.size}, Read: ${read.size}, Penalty: ${penalty.size}")
             } catch (e: Exception) {
-                _error.value = e.message ?: "Failed to fetch global settings"
-                Log.e("ConsumerListViewModel", "Error fetching global settings: ${e.message}")
+                _error.value = e.message ?: "Failed to fetch billing period or global settings"
+                Log.e("ConsumerListViewModel", "Error fetching data: ${e.message}")
                 if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
                     Log.e("ConsumerListViewModel", "Permission denied. Ensure user has Reader role.")
                 }

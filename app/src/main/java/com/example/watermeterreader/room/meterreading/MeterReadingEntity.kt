@@ -13,7 +13,7 @@ import java.util.UUID
 @Entity(
     tableName = "meter_readings",
     indices = [
-        Index(value = ["consumerID"]),
+        Index(value = ["consumerId"]),
         Index(value = ["barangay"]),
         Index(value = ["readingDate"]),
         Index(value = ["isSynced"])
@@ -23,7 +23,7 @@ import java.util.UUID
 data class MeterReadingEntity(
     @PrimaryKey val readingID: String = "",
     val meterSerial: String,
-    val consumerID: String,
+    val consumerId: String,
     val presentReading: Int,
     val previousReading: Int,
     val cubicMeterUsed: Int,
@@ -42,7 +42,7 @@ data class MeterReadingEntity(
 fun MeterReadingEntity.toMeterReading(): MeterReading {
     return MeterReading(
         meterSerial = meterSerial,
-        consumerID = consumerID,
+        consumerId = this@toMeterReading.consumerId,
         presentReading = presentReading,
         previousReading = previousReading,
         cubicMeterUsed = cubicMeterUsed,
@@ -58,9 +58,9 @@ fun MeterReadingEntity.toMeterReading(): MeterReading {
 
 fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String,isSyncedStatus: Boolean = false, localIdToUse: String? = null): MeterReadingEntity {
     return MeterReadingEntity(
-        readingID = localIdToUse ?: this.readingID.ifEmpty { UUID.randomUUID().toString() },
-        meterSerial = this@toEntity.meterSerial,
-        consumerID = consumerID,
+        readingID = localIdToUse ?: readingID.ifEmpty { UUID.randomUUID().toString() },
+        meterSerial = meterSerial,
+        consumerId = consumerId,
         presentReading = presentReading,
         previousReading = previousReading,
         cubicMeterUsed = cubicMeterUsed,
@@ -68,7 +68,7 @@ fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String,isSynced
         meterLoan = consumer.meterloan,
         otherCharges = consumer.otherCharges,
         consumerName = consumerName,
-        barangay = this.barangay,
+        barangay = barangay,
         billingPeriod = billingPeriod,
         isSynced = false,
         readByUserId = readByUserId,
@@ -82,7 +82,7 @@ fun MeterReadingEntity.toMeterReadingData(): MeterReadingData {
         readingID = readingID,
         consumerName = consumerName,
         meterSerial = meterSerial,
-        consumerID = consumerID,
+        consumerId = consumerId,
         barangay = barangay,
         previousReading = previousReading.toInt(),
         presentReading = presentReading.toInt(),

@@ -30,7 +30,7 @@ data class ConsumerEntity(
 
 fun Consumer.toEntity(): ConsumerEntity {
     return ConsumerEntity(
-        consumerId = consumerID,
+        consumerId = consumerId,
         consumerName = consumerName,
         meterSerial = meterSerial,
         barangay = barangay,
@@ -44,7 +44,7 @@ fun Consumer.toEntity(): ConsumerEntity {
 
 fun ConsumerEntity.toConsumer(): Consumer {
     return Consumer(
-        consumerID = consumerId,
+        consumerId = consumerId,
         consumerName = consumerName,
         meterSerial = meterSerial,
         barangay = barangay,

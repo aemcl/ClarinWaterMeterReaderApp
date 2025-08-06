@@ -86,7 +86,7 @@ fun History(
                 ) {
                     items(
                         items = meterReadings,
-                        key = { it.readingID.ifEmpty { "${it.consumerID}-${it.readingDate.seconds}" } }
+                        key = { it.readingID.ifEmpty { "${it.consumerId}-${it.readingDate.seconds}" } }
                     ) { reading ->
                         ListCard(
                             label = reading.consumerName,

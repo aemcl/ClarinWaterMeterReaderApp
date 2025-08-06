@@ -83,13 +83,13 @@ fun MainScreen(
         }
     }
 
-    // --- Confirmation Dialog for Clearing Readings (History) ---
+    // --- Confirmation Dialog for Clearing Readings History ---
     if (showClearReadingsConfirmationDialog.value) {
         AlertDialog(
             onDismissRequest = { showClearReadingsConfirmationDialog.value = false },
-            title = { Text("Confirm Clear Readings") },
+            title = { Text("Confirm Clear History") },
             containerColor = MaterialTheme.colorScheme.background,
-            text = { Text("Are you sure you want to clear all your meter readings in your assigned area office from this device? This action cannot be undone and will only affect readings you recorded in your area.") },
+            text = { Text("Are you sure you want to clear the displayed history? This will only clear the readings shown in the app and will not affect readings stored locally or in the server.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -98,7 +98,7 @@ fun MainScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Clear Readings")
+                    Text("Clear History")
                 }
             },
             dismissButton = {

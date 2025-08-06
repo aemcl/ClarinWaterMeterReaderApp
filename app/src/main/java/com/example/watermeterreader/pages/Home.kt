@@ -71,7 +71,7 @@ fun Home(
 
     val pullToRefreshState = rememberPullToRefreshState()
     val coroutineScope = rememberCoroutineScope()
-
+    var municipality = "Clarin, Bohol"
     val refreshData = {
         coroutineScope.launch {
             waterMeterDetailsViewModel.getWaterMeterDetails()
@@ -183,7 +183,7 @@ fun Home(
                                     )
                                     3 -> InnerCard(
                                         title = currentUserData?.barangay ?: "",
-                                        content = "Clarin, Bohol",//be dynamic
+                                        content = municipality,
                                         additionalText = "Area Office",
                                         progress = null,
                                         cardRoute = "",

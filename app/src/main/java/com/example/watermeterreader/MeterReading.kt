@@ -109,7 +109,6 @@ class FourDigitDashTransformation : VisualTransformation {
         )
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeterReading(
@@ -137,7 +136,12 @@ fun MeterReading(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    //for submit button onclick
+    // Ensure waterDetails is fetched on screen load
+    LaunchedEffect(Unit) {
+        waterMeterDetailsViewModel.getWaterMeterDetails()
+    }
+
+    // for submit button onclick
     val reading = presentReading.toIntOrNull()
     val currentConsumer = consumer
     val currentWaterDetails = waterDetails
@@ -147,7 +151,7 @@ fun MeterReading(
         derivedStateOf {
             val currentReading = presentReading.toIntOrNull()
             val previousReadingFromConsumer = consumer?.presentReading
-            currentReading != null && previousReadingFromConsumer != null && previousReadingFromConsumer > currentReading
+            currentReading != null && previousReadingFromConsumer != null && currentReading > previousReadingFromConsumer
         }
     }
 
@@ -157,7 +161,8 @@ fun MeterReading(
                     isReadingLogicallyCorrect &&
                     presentReading.length == 4 &&
                     presentReading.all { it.isDigit() } &&
-                    consumer != null
+                    consumer != null &&
+                    waterDetails != null
         }
     }
 
@@ -191,12 +196,6 @@ fun MeterReading(
         }
     }
 
-    LaunchedEffect(consumer, waterDetails) {
-        if (consumer != null && waterDetails != null) {
-            meterReadingViewModel.prepareForNewReading(consumer!!, waterDetails!!)
-        }
-    }
-
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -213,7 +212,7 @@ fun MeterReading(
                 topbarColor = MaterialTheme.colorScheme.background
             )
         }
-    ) {paddingValues->
+    ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -287,10 +286,9 @@ fun MeterReading(
                             cursorColor = MaterialTheme.colorScheme.primary,
                             focusedIndicatorColor = MaterialTheme.colorScheme.primary,
                             unfocusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                    ),
+                        ),
                         shape = RoundedCornerShape(8.dp)
                     )
-                    // Search field for consumer name or meter serial number
                     Text(
                         "Enter Consumer Name or Water Meter No.",
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -302,56 +300,61 @@ fun MeterReading(
                         expanded = showSuggestions && consumerSuggestions.isNotEmpty(),
                         onExpandedChange = { showSuggestions = it && searchInput.isNotBlank() }
                     ) {
-                    TextField(
-                        value = searchInput,
-                        onValueChange = {
-                            searchInput = it
-                            loggedInUser?.barangay?.let { area ->
-                                if (area.isNotBlank()) {
-                                    consumerViewModel.searchConsumerSuggestions(searchInput, area)
+                        TextField(
+                            value = searchInput,
+                            onValueChange = {
+                                searchInput = it
+                                loggedInUser?.barangay?.let { area ->
+                                    if (area.isNotBlank()) {
+                                        consumerViewModel.searchConsumerSuggestions(searchInput, area)
+                                    }
                                 }
-                            }
-                            showSuggestions = it.isNotBlank()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .menuAnchor(
-                                type = ExposedDropdownMenuAnchorType.PrimaryEditable,
-                                enabled = true
-                            ),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent
-                        )
-                    )
-                    ExposedDropdownMenu(
-                        expanded = showSuggestions && consumerSuggestions.isNotEmpty(),
-                        onDismissRequest = {
-                            showSuggestions = false
-                            focusRequester.requestFocus()
-                        }
-                    ) {
-                        consumerSuggestions.forEach { suggestion ->
-                            DropdownMenuItem(
-                                text = { Text("${suggestion.consumerName} (${suggestion.meterSerial})") },
-                                onClick = {
-                                    searchInput = suggestion.consumerName
-                                    consumerViewModel.selectConsumer(suggestion)
-                                    showSuggestions = false
-                                    coroutineScope.launch {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    }
-                                    suggestion.consumerID.let { accountNumber ->
-                                        meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
-                                    }
-                                },
+                                showSuggestions = it.isNotBlank()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                    enabled = true
+                                ),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent
                             )
+                        )
+                        ExposedDropdownMenu(
+                            expanded = showSuggestions && consumerSuggestions.isNotEmpty(),
+                            onDismissRequest = {
+                                showSuggestions = false
+                                focusRequester.requestFocus()
+                            }
+                        ) {
+                            consumerSuggestions.forEach { suggestion ->
+                                DropdownMenuItem(
+                                    text = { Text("${suggestion.consumerName} (${suggestion.meterSerial})") },
+                                    onClick = {
+                                        searchInput = suggestion.consumerName
+                                        consumerViewModel.selectConsumer(suggestion)
+                                        showSuggestions = false
+                                        coroutineScope.launch {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            if (waterDetails != null) {
+                                                meterReadingViewModel.prepareForNewReading(suggestion, waterDetails!!)
+                                            } else {
+                                                errorMessage = "Water meter configuration not loaded."
+                                                showErrorDialog = true
+                                            }
+                                        }
+                                        suggestion.consumerId.let { accountNumber ->
+                                            meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
-                }
-                    // Search button
                     Button(
                         onClick = {
                             coroutineScope.launch {
@@ -359,8 +362,14 @@ fun MeterReading(
                                 keyboardController?.hide()
                                 consumerViewModel.searchConsumer(searchInput, loggedInUser?.barangay ?: "") { success ->
                                     if (success) {
-                                        consumer?.consumerID?.let { accountNumber ->
+                                        consumer?.consumerId?.let { accountNumber ->
                                             meterReadingViewModel.fetchLatestReadingDetailsForConsumer(accountNumber)
+                                            if (waterDetails != null) {
+                                                consumer?.let { meterReadingViewModel.prepareForNewReading(it, waterDetails!!) }
+                                            } else {
+                                                errorMessage = "Water meter configuration not loaded."
+                                                showErrorDialog = true
+                                            }
                                         }
                                     } else {
                                         errorMessage = "Consumer not found or invalid search term."
@@ -376,7 +385,6 @@ fun MeterReading(
                     ) {
                         Text("Search")
                     }
-                    // Display consumer details if found
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -384,9 +392,9 @@ fun MeterReading(
                             .verticalScroll(rememberScrollState())
                     ) {
                         if (consumer != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             DetailItem("Meter Serial Number:", "${consumer?.meterSerial}")
-                            DetailItem("Account Number:", "${consumer?.consumerID}")
+                            DetailItem("Account Number:", "${consumer?.consumerId}")
                             DetailItem("Consumer Name:", "${consumer?.consumerName}")
                             DetailItem("Service Address:", "${consumer?.barangay}")
                             DetailItem("Consumer Type:", "${consumer?.consumerType}")
@@ -398,7 +406,7 @@ fun MeterReading(
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
-                    Row(//for checkbox
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 5.dp),
@@ -416,7 +424,6 @@ fun MeterReading(
                             color = if (isReadingLogicallyCorrect) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.error
                         )
                     }
-                    // Submit Button onClick
                     Button(
                         onClick = {
                             if (currentConsumer == null || currentWaterDetails == null || reading == null || readerId == null) {
@@ -467,19 +474,19 @@ fun MeterReading(
                 }
             }
         }
-        if (showErrorDialog){
+        if (showErrorDialog) {
             AlertDialog(
                 onDismissRequest = { showErrorDialog = false },
                 title = { Text("Error") },
                 text = { Text(errorMessage) },
                 confirmButton = {
-                    Button(onClick = { showErrorDialog = false },
+                    Button(
+                        onClick = { showErrorDialog = false },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                        ) {
+                    ) {
                         Text("OK")
                     }
                 }
-
             )
         }
     }

@@ -42,7 +42,7 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
         CoroutineScope(Dispatchers.IO).launch {
             // Fetch user’s area office first
             val userEmail = userRepository.getCurrentUserEmail()
-            val areaOffice = if (userEmail != null) {
+            val barangay = if (userEmail != null) {
                 userRepository.fetchUserDataByEmail(userEmail)
                     .getOrNull()?.barangay ?: "default_area_office"
             } else {
@@ -50,28 +50,28 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
             }
             //checks internet connection and caches data
             val source = if (NetworkUtils.isNetworkAvailable(this@WaterMeterReaderApp)) Source.DEFAULT else Source.CACHE
-            Log.d("WaterMeterReaderApp", "Pre-caching data with source: $source for area: $areaOffice")
+            Log.d("WaterMeterReaderApp", "Pre-caching data with source: $source for area: $barangay")
 
-            consumerRepository.searchConsumersByQuery("", areaOffice).onSuccess { consumers ->
+            consumerRepository.searchConsumersByQuery("", barangay).onSuccess { consumers ->
                 if (source == Source.DEFAULT) {
                     consumers.forEach { consumerRepository.consumerDao.insert(it.toEntity()) }
-                    Log.d("WaterMeterReaderApp", "Cached ${consumers.size} consumers for area: $areaOffice")
+                    Log.d("WaterMeterReaderApp", "Cached ${consumers.size} consumers for area: $barangay")
                 }
             }.onFailure { e ->
                 Log.e("WaterMeterReaderApp", "Error caching consumers", e)
             }
 
-            meterReadingRepository.getAllReadings(areaOffice).onSuccess { readings ->
+            meterReadingRepository.getAllReadings(barangay).onSuccess { readings ->
                 if (source == Source.DEFAULT) {
                     readings.forEach { reading ->
-                        val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerID).getOrNull()
+                        val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerId).getOrNull()
                         if (consumer != null) {
                             val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                                 .format(reading.readingDate.toDate())
                             meterReadingRepository.meterReadingDao.insert(reading.toEntity(consumer, billingPeriod))
                         }
                     }
-                    Log.d("WaterMeterReaderApp", "Cached ${readings.size} readings for area: $areaOffice")
+                    Log.d("WaterMeterReaderApp", "Cached ${readings.size} readings for area: $barangay")
                 }
             }.onFailure { e ->
                 Log.e("WaterMeterReaderApp", "Error caching readings", e)
@@ -98,7 +98,7 @@ class InitialSyncWorker @AssistedInject constructor(
             }
             meterReadingRepository.getAllReadings().onSuccess { readings ->
                 readings.forEach { reading ->
-                    val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerID).getOrNull()
+                    val consumer = consumerRepository.getConsumerByAccountNumber(reading.consumerId).getOrNull()
                     if (consumer != null) {
                         val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                             .format(reading.readingDate.toDate())

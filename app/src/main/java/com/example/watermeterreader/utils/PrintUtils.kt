@@ -47,7 +47,7 @@ import java.util.Locale
 
 data class MeterReading(
     val meterSerial: String,
-    val consumerID: String,
+    val consumerId: String,
     val previousReading: Int,
     var presentReading: Int,
     var cubicMeterUsed: Int,
@@ -246,7 +246,7 @@ fun printReceipt(
                 append("[C]--------------------------------\n")
                 append("[C]<b><font size='big-3'>WATER READING AND BILLING</font></b>\n")
                 append("[C]<b><font size='normal'>SERVICE INFORMATION</font></b>\n")
-                append("[L]Account Number:[R]<b>${consumer.consumerID}</b>\n")
+                append("[L]Account Number:[R]<b>${consumer.consumerId}</b>\n")
                 append("[L]Consumer Name:[R]<b>${consumer.consumerName}</b>\n")
                 append("[L]Service Address:[R]<b>${consumer.barangay}</b>\n")
                 append("[L]Consumer Type:[R]<b>${consumer.consumerType}</b>\n")
@@ -278,7 +278,7 @@ fun printReceipt(
                 append("[L]\n")
                 append("[L]\n")
                 append("[C]================================\n")
-                append("[C]<barcode type='ean13' height='10'>${consumer.consumerID}</barcode>\n")
+                append("[C]<barcode type='ean13' height='10'>${consumer.consumerId}</barcode>\n")
                 append("[C]<qrcode size='20'>https://yourwatercompany.com/</qrcode>\n")
             }
             printer.printFormattedTextAndCut(receiptText, 20f)
@@ -378,7 +378,7 @@ fun generatePrintPreviewText(
         append("WATER READING AND BILLING\n")
         append("\n")
         append("SERVICE INFORMATION\n")
-        append("Account Number: ${consumer.consumerID}\n")
+        append("Account Number: ${consumer.consumerId}\n")
         append("Consumer Name: ${consumer.consumerName}\n")
         append("Service Address: ${consumer.barangay}\n")
         append("Consumer Type: ${consumer.consumerType}\n")

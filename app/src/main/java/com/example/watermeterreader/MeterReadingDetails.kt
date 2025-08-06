@@ -110,7 +110,7 @@ fun MeterReadingDetails(
             isLoading = false
             return@LaunchedEffect
         }
-        meterReading?.consumerID?.let { accountNumber ->
+        meterReading?.consumerId?.let { accountNumber ->
             Log.d("MeterReadingDetails", "Fetching consumer for account: $accountNumber")
             consumerViewModel.searchConsumerByAccountNumber(accountNumber) { success ->
                 if (success) {
@@ -183,12 +183,12 @@ fun MeterReadingDetails(
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
                     DetailItem("Meter Serial Number:", consumer?.meterSerial ?: "N/A")
-                    DetailItem("Account Number:", consumer?.consumerID ?: "N/A")
+                    DetailItem("Account Number:", consumer?.consumerId ?: "N/A")
                     DetailItem("Consumer Name:", consumer?.consumerName ?: "N/A")
                     DetailItem("Service Address:", consumer?.barangay ?: "N/A")
                     DetailItem("Consumer Type:", consumer?.consumerType ?: "N/A")
                     DetailItem("Billing Period", waterMeterDetails?.let {
-                        "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
+                        "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - \n" +
                                 "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}" } ?: "N/A")
                     Spacer(modifier = Modifier.height(8.dp))
                     DetailItem("Meter Loan:", consumer?.meterloan?.toString() ?: "N/A")

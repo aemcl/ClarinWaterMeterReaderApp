@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,16 +27,16 @@ class ConsumerRepository @Inject constructor(
 ) {
     private val consumersCollection = db.collection("consumers")
 
-    suspend fun searchConsumer(query: String, userAreaOffice: String): Result<Consumer> {
+    suspend fun searchConsumer(query: String, barangay: String): Result<Consumer> {
         return withContext(Dispatchers.IO) {
-            if (userAreaOffice.isBlank()) {
+            if (barangay.isBlank()) {
                 Log.w("ConsumerRepository", "User barangay is blank, cannot filter by barangay.")
                 return@withContext Result.failure(Exception("User barangay not provided for search."))
             }
             try {
                 // Try local database first
-                val localConsumerByName = consumerDao.searchConsumersByName(query, userAreaOffice)
-                    .firstOrNull { it.consumerName == query && it.barangay.equals(userAreaOffice, ignoreCase = true) }
+                val localConsumerByName = consumerDao.searchConsumersByName(query, barangay)
+                    .firstOrNull { it.consumerName == query && it.barangay.equals(barangay, ignoreCase = true) }
                 if (localConsumerByName != null) {
                     Log.d("ConsumerRepository", "Found consumer by name locally: ${localConsumerByName.consumerName}")
                     return@withContext Result.success(localConsumerByName.toConsumer())
@@ -43,8 +44,8 @@ class ConsumerRepository @Inject constructor(
 
                 val serialNumber = query.toIntOrNull()?.toString()
                 if (serialNumber != null) {
-                    val localConsumerBySerial = consumerDao.searchConsumersBySerial(serialNumber, userAreaOffice)
-                        .firstOrNull { it.meterSerial == serialNumber && it.barangay.equals(userAreaOffice, ignoreCase = true) }
+                    val localConsumerBySerial = consumerDao.searchConsumersBySerial(serialNumber, barangay)
+                        .firstOrNull { it.meterSerial == serialNumber && it.barangay.equals(barangay, ignoreCase = true) }
                     if (localConsumerBySerial != null) {
                         Log.d("ConsumerRepository", "Found consumer by serial locally: ${localConsumerBySerial.meterSerial}")
                         return@withContext Result.success(localConsumerBySerial.toConsumer())
@@ -54,10 +55,10 @@ class ConsumerRepository @Inject constructor(
                 // Only attempt Firestore if online
                 val source = if (NetworkUtils.isNetworkAvailable(context)) Source.DEFAULT else Source.CACHE
                 if (source == Source.DEFAULT || source == Source.CACHE) {
-                    Log.d("ConsumerRepository", "Searching for consumer name: '$query' in barangay: '$userAreaOffice' with source: $source")
+                    Log.d("ConsumerRepository", "Searching for consumer name: '$query' in barangay: '$barangay' with source: $source")
                     val nameSnapshot = consumersCollection
                         .whereEqualTo("consumerName", query)
-                        .whereEqualTo("barangay", userAreaOffice)
+                        .whereEqualTo("barangay", barangay)
                         .get(source)
                         .await()
                     if (!nameSnapshot.isEmpty) {
@@ -74,10 +75,10 @@ class ConsumerRepository @Inject constructor(
                     }
 
                     if (serialNumber != null) {
-                        Log.d("ConsumerRepository", "Searching for meter serial: '$serialNumber' in barangay: '$userAreaOffice' with source: $source")
+                        Log.d("ConsumerRepository", "Searching for meter serial: '$serialNumber' in barangay: '$barangay' with source: $source")
                         val serialSnapshot = consumersCollection
                             .whereEqualTo("meterSerial", serialNumber)
-                            .whereEqualTo("barangay", userAreaOffice)
+                            .whereEqualTo("barangay", barangay)
                             .get(source)
                             .await()
                         if (!serialSnapshot.isEmpty) {
@@ -95,7 +96,7 @@ class ConsumerRepository @Inject constructor(
                     }
                 }
 
-                Log.d("ConsumerRepository", "No consumer found for query '$query' in barangay '$userAreaOffice'")
+                Log.d("ConsumerRepository", "No consumer found for query '$query' in barangay '$barangay'")
                 Result.failure(Exception("Consumer not found"))
             } catch (e: Exception) {
                 Log.e("ConsumerRepository", "Error searching consumer: ${e.message}")
@@ -169,7 +170,7 @@ class ConsumerRepository @Inject constructor(
 
             // Step 3: Combine results
             val combinedConsumers = (localConsumers + firestoreConsumers)
-                .distinctBy { it.consumerID }
+                .distinctBy { it.consumerId }
                 .sortedBy { it.consumerName }
             Log.d("ConsumerRepository", "Found ${combinedConsumers.size} suggestions for query '$query' in barangay '$userAreaOffice'")
 
@@ -270,6 +271,51 @@ class ConsumerRepository @Inject constructor(
         }
     }
 
+    suspend fun updateConsumerPresentReading(consumerId: String, presentReading: Int): Result<Unit> {
+        return withContext(Dispatchers.IO) {
+            var querySnapshot: com.google.firebase.firestore.QuerySnapshot? = null // Declare outside try
+            try {
+                // Step 1: Query the consumers collection to find the document with the given consumerId
+                querySnapshot = consumersCollection
+                    .whereEqualTo("consumerId", consumerId)
+                    .get(Source.DEFAULT)
+                    .await()
+
+                if (querySnapshot.isEmpty) {
+                    Log.e("ConsumerRepository", "No consumer found for consumerId: $consumerId")
+                    return@withContext Result.failure(Exception("Consumer not found for consumerId: $consumerId"))
+                }
+
+                // Step 2: Get the Firestore document ID
+                val documentId = querySnapshot.documents.first().id
+
+                // Step 3: Update the presentReading field using a non-cancellable context
+                withContext(NonCancellable) {
+                    consumersCollection.document(documentId)
+                        .update("presentReading", presentReading)
+                        .await()
+                    Log.d("ConsumerRepository", "Successfully updated consumer $consumerId (documentId: $documentId) with presentReading: $presentReading")
+
+                    // Step 4: Update local Room database
+                    val consumer = querySnapshot.documents.first().toObject(Consumer::class.java)
+                    if (consumer != null) {
+                        consumerDao.insert(consumer.copy(presentReading = presentReading).toEntity())
+                        Log.d("ConsumerRepository", "Updated local consumer $consumerId with presentReading: $presentReading")
+                    }
+                }
+
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.e("ConsumerRepository", "Failed to update consumer $consumerId presentReading: ${e.message}", e)
+                if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    val barangay = querySnapshot?.documents?.firstOrNull()?.getString("barangay") ?: "unknown"
+                    Log.e("ConsumerRepository", "Permission denied. User: ${userRepository.getCurrentUserEmail()}, Barangay: $barangay")
+                }
+                Result.failure(e)
+            }
+        }
+    }
+
     suspend fun refreshConsumerAfterSync(consumerId: String): Result<Consumer?> {
         return withContext(Dispatchers.IO) {
             try {
@@ -284,19 +330,13 @@ class ConsumerRepository @Inject constructor(
                         withContext(NonCancellable) {
                             consumerDao.insert(consumer.toEntity()) // Update local Room database
                         }
-                        Log.d("ConsumerRepository", "Refreshed consumer $consumerId in local DB")
+                        Log.d("ConsumerRepository", "Refreshed consumer $consumerId in local DB with presentReading: ${consumer.presentReading}")
                         return@withContext Result.success(consumer)
                     }
                     Log.d("ConsumerRepository", "No consumer found for $consumerId in Firestore")
                     return@withContext Result.success(null)
                 } else {
-                    // Offline: Return local consumer if available
-                    val localConsumer = consumerDao.getConsumerByAccountNumber(consumerId)
-                    if (localConsumer != null) {
-                        Log.d("ConsumerRepository", "Offline: Returning local consumer $consumerId")
-                        return@withContext Result.success(localConsumer.toConsumer())
-                    }
-                    Log.d("ConsumerRepository", "Offline: No local consumer found for $consumerId")
+                    Log.d("ConsumerRepository", "Offline: Skipping Firestore refresh for $consumerId")
                     return@withContext Result.success(null)
                 }
             } catch (e: Exception) {

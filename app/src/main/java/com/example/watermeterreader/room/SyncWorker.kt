@@ -37,7 +37,7 @@ class SyncWorker @AssistedInject constructor(
         var retryCount = 0
 
         val userEmail = userRepository.getCurrentUserEmail()
-        val areaOffice = if (userEmail != null) {
+        val barangay = if (userEmail != null) {
             userRepository.fetchUserDataByEmail(userEmail)
                 .getOrNull()?.barangay ?: "default_area_office"
         } else {
@@ -47,7 +47,7 @@ class SyncWorker @AssistedInject constructor(
         while (retryCount < MAX_RETRIES) {
             try {
                 if (!NetworkUtils.isNetworkAvailable(appContext)) {
-                    Log.i("SyncWorker", "No network available, using local data for area: $areaOffice")
+                    Log.i("SyncWorker", "No network available, using local data for area: $barangay")
                     // Fetch from local database
                     val localReadings = withContext(Dispatchers.IO) {
                         meterReadingRepository.meterReadingDao.getUnsyncedReadingsList()
@@ -62,7 +62,7 @@ class SyncWorker @AssistedInject constructor(
                 return syncResult.fold(
                     onSuccess = { (successfulFirestoreSyncs, failedFirestoreSyncs) ->
                         val totalAttemptedForFirestore = successfulFirestoreSyncs + failedFirestoreSyncs
-                        Log.i("SyncWorker", "Sync finished for area: $areaOffice. Firestore Successful: $successfulFirestoreSyncs, Firestore Failed: $failedFirestoreSyncs")
+                        Log.i("SyncWorker", "Sync finished for area: $barangay. Firestore Successful: $successfulFirestoreSyncs, Firestore Failed: $failedFirestoreSyncs")
                         val outputData = workDataOf(
                             KEY_SUCCESSFUL_FIRESTORE_SYNCS to successfulFirestoreSyncs,
                             KEY_FAILED_FIRESTORE_SYNCS to failedFirestoreSyncs,
@@ -75,7 +75,7 @@ class SyncWorker @AssistedInject constructor(
                         }
                     },
                     onFailure = { exception ->
-                        Log.e("SyncWorker", "Sync failed for area: $areaOffice on attempt ${retryCount + 1}", exception)
+                        Log.e("SyncWorker", "Sync failed for area: $barangay on attempt ${retryCount + 1}", exception)
                         if (retryCount + 1 < MAX_RETRIES) Result.retry() else Result.failure(
                             workDataOf(KEY_ERROR_MESSAGE to (exception.message ?: "Sync failed"))
                         )
