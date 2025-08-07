@@ -110,7 +110,7 @@ fun UnreadMeter(
                             label = consumer.consumerName,
                             secondText = consumer.barangay,
                             thirdText = consumer.consumerId,
-                            image = R.drawable.logo,
+                            image = R.drawable.user,
                             icon = null,
                             uniqueReadingRoute = Routes.meterreading,
                             navController = navController
@@ -202,7 +202,7 @@ fun ReadMeter(
                             label = consumer.consumerName,
                             secondText = consumer.barangay,
                             thirdText = consumer.consumerId,
-                            image = R.drawable.logo,
+                            image = R.drawable.user,
                             icon = null,
                             uniqueReadingRoute = consumer.readingID?.let { readingID ->
                                 Log.d("ReadMeter", "Navigating to MeterReadingDetails with readingID: $readingID")
@@ -305,7 +305,7 @@ fun PenaltyMeter(
                             label = consumer.consumerName,
                             secondText = consumer.barangay,
                             thirdText = "Penalty: ₱${String.format("%.2f", consumer.otherCharges)}",
-                            image = R.drawable.logo,
+                            image = R.drawable.user,
                             icon = null,
                             uniqueReadingRoute = consumer.readingID?.let { "${Routes.readingdetails}/$it" }
                                 ?: Routes.meterreading,

@@ -13,7 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -24,43 +28,19 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.watermeterreader.composable.SupportFormat
 import com.example.watermeterreader.composable.TopBar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun About(navController: NavController) {
-    val aboutItems = remember {
-        listOf(
-            SupportItem(
-                title = "Our Story",
-                content = "Founded in 2025, the Water Meter Reader App was created to simplify water usage tracking " +
-                        "for homeowners, renters, and property managers. By providing intuitive tools to log meter readings, analyze consumption, " +
-                        "and receive timely reminders, we aim to make water management accessible to everyone."+
-                "\n"
-            ),
-            SupportItem(
-                title = "Key Features",
-                content = "\u2022 Manual Meter Input: Easily log your water meter readings.\n" +
-                        "\u2022 Usage Insights: Visualize your consumption patterns with clear graphs.\n" +
-                        "\u2022 Goal Setting: Set water-saving goals and track your progress.\n" +
-                        "\u2022 Notifications: Get reminders to submit readings on time.\n"
+    val legalRepository = remember { LegalRepository(navController.context) }
+    var document by remember { mutableStateOf<LegalDocument?>(null) }
 
-            ),
-            SupportItem(
-                title = "Our Commitment",
-                content = "We are committed to user privacy, data security, and environmental sustainability. " +
-                        "The app is designed to be user-friendly, secure, and reliable," +
-                        " ensuring you have the tools to make informed decisions about your water usage."+
-                        "\n"
-            ),
-            SupportItem(
-                title = "Contact Us",
-                question = "Have questions or feedback? Reach out at:",
-                content = "\u2022 Email: support@watermeterreader.com\n" +
-                        "\u2022 Response Time: Within 24 hours\n" +
-                        "\u2022 Hours: Monday–Friday, 9 AM–5 PM PST"
-            ),
-        )
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            document = legalRepository.getAbout()
+        }
     }
 
     Scaffold(
@@ -71,9 +51,7 @@ fun About(navController: NavController) {
                 pageTitle = "About",
                 actionIcon = null,
                 actionTitle = "",
-                onNavigationClick = {
-                    navController.popBackStack()
-                },
+                onNavigationClick = { navController.popBackStack() },
                 onActionClick = {},
                 navController = navController,
                 topbarColor = MaterialTheme.colorScheme.background
@@ -96,10 +74,10 @@ fun About(navController: NavController) {
                             )
                         ) {
                             append(
-                                "The Water Meter Reader App is designed to help you monitor and " +
-                                "manage your water usage with ease. " +
-                                "Our mission is to empower users to conserve water, reduce utility bills, " +
-                                "and contribute to a sustainable future."
+                                document?.intro
+                                    ?: ("The Water Meter Reader App is designed to help you monitor and " +
+                                            "manage your water usage with ease. Our mission is to empower users to conserve water, reduce utility bills, " +
+                                            "and contribute to a sustainable future.")
                             )
                         }
                     },
@@ -108,16 +86,29 @@ fun About(navController: NavController) {
                     textAlign = TextAlign.Justify,
                     lineHeight = 20.sp
                 )
+                document?.effectiveDate?.let { date ->
+                    if (date.isNotEmpty()) {
+                        Text(
+                            text = "Effective Date: $date",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
             }
             item {
                 Spacer(modifier = Modifier.height(16.dp))
             }
-            items(aboutItems) { aboutItem ->
-                SupportFormat(
-                    title = aboutItem.title ?: "",
-                    question = aboutItem.question?:"",
-                    content = aboutItem.content
-                )
+            document?.sections?.let { sections ->
+                items(sections) { section ->
+                    SupportFormat(
+                        title = section.title ?: "",
+                        question = section.question ?: "",
+                        content = section.content
+                    )
+                }
             }
         }
     }

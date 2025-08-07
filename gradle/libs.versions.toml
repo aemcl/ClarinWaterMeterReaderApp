@@ -4,6 +4,8 @@ escposThermalprinterAndroid = "2.0.11"
 escposThermalprinterAndroidVersion = "3.3.0"
 firebaseBom = "33.16.0"
 firebaseFirestoreKtx = "25.1.4"
+firebaseRemoteconfigKtx = "21.6.0"
+gson = "2.11.0"
 hiltAndroid = "2.56.2"
 hiltCompiler = "2.56.2"
 hiltNavigationCompose = "1.2.0"
@@ -56,8 +58,10 @@ escpos-thermalprinter-android = { module = "com.github.DantSu:ESCPOS-ThermalPrin
 escpos-thermalprinter-android-v330 = { module = "com.github.DantSu:ESCPOS-ThermalPrinter-Android", version.ref = "escposThermalprinterAndroidVersion" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-firestore-ktx = { module = "com.google.firebase:firebase-firestore-ktx", version.ref = "firebaseFirestoreKtx" }
+firebase-remoteconfig-ktx = { module = "com.google.firebase:firebase-remoteconfig-ktx", version.ref = "firebaseRemoteconfigKtx" }
 google-firebase-auth = { module = "com.google.firebase:firebase-auth" }
 google-firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hiltAndroid" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hiltCompiler" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

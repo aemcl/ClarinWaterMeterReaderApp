@@ -12,10 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.watermeterreader.legalandsupport.About
 import com.example.watermeterreader.legalandsupport.HelpCenter
@@ -34,9 +34,9 @@ import com.example.watermeterreader.viewmodel.UserViewModel
 fun AppNavigation(
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel,
-    userViewModel: UserViewModel
-){
-    val navController = rememberNavController()
+    userViewModel: UserViewModel,
+    navController: NavHostController
+) {
     val authState by authViewModel.authState.observeAsState()
     var arePermissionsGranted by remember { mutableStateOf(false) }
 
@@ -56,89 +56,89 @@ fun AppNavigation(
             else -> Routes.welcome
         }
 
-    NavHost(navController = navController, startDestination = startDestination) {
-        composable(Routes.welcome) {
-            WelcomePage(navController, authViewModel)
+        NavHost(navController = navController, startDestination = startDestination) {
+            composable(Routes.welcome) {
+                WelcomePage(navController, authViewModel)
+            }
+            composable(Routes.login) {
+                LoginScreen(navController, authViewModel)
+            }
+            composable(Routes.mainscreen) {
+                MainScreen(navController, authViewModel, userViewModel)
+            }
+            composable(Routes.home) {
+                Home(navController)
+            }
+            composable(Routes.history) {
+                History(navController)
+            }
+            composable(Routes.settings) {
+                Settings(navController, authViewModel, userViewModel)
+            }
+            composable(Routes.notifications) {
+                Notifications(navController)
+            }
+            composable(Routes.termsofservice) {
+                TermsOfService(navController = navController, context = navController.context)
+            }
+            composable(Routes.privacypolicy) {
+                PrivacyPolicy(navController = navController, context = navController.context)
+            }
+            composable(Routes.forgotpassword) {
+                ForgotPassword(navController)
+            }
+            composable(Routes.resetpassword) {
+                ResetPassword(navController)
+            }
+            composable(Routes.profile) {
+                Profile(navController, userViewModel)
+            }
+            composable(Routes.meterreading) {
+                MeterReading(
+                    navController = navController,
+                    consumerViewModel = hiltViewModel(),
+                    meterReadingViewModel = hiltViewModel(),
+                    waterMeterDetailsViewModel = hiltViewModel(),
+                    userViewModel = hiltViewModel()
+                )
+            }
+            composable(
+                route = "${Routes.seebill}/{readingID}",
+                arguments = listOf(navArgument("readingID") { type = NavType.StringType })
+            ) { backStackEntry ->
+                Bill(
+                    navController = navController,
+                    readingID = backStackEntry.arguments?.getString("readingID") ?: ""
+                )
+            }
+            composable(Routes.unreadList) {
+                UnreadMeter(navController)
+            }
+            composable(Routes.readList) {
+                ReadMeter(navController)
+            }
+            composable(Routes.penaltyList) {
+                PenaltyMeter(navController)
+            }
+            composable(
+                route = "${Routes.readingdetails}/{readingID}",
+                arguments = listOf(navArgument("readingID") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val readingID = backStackEntry.arguments?.getString("readingID") ?: ""
+                MeterReadingDetails(
+                    navController = navController,
+                    consumerViewModel = hiltViewModel(),
+                    meterReadingViewModel = hiltViewModel(),
+                    waterMeterDetailsViewModel = hiltViewModel(),
+                    readingID = readingID
+                )
+            }
+            composable(Routes.helpcenter) {
+                HelpCenter(navController)
+            }
+            composable(Routes.about) {
+                About(navController)
+            }
         }
-        composable(Routes.login) {
-            LoginScreen(navController, authViewModel)
-        }
-        composable(Routes.mainscreen) {
-            MainScreen(navController, authViewModel, userViewModel)
-        }
-        composable(Routes.home) {
-            Home(navController)
-        }
-        composable(Routes.history) {
-            History(navController)
-        }
-        composable(Routes.settings) {
-            Settings(navController,authViewModel, userViewModel)
-        }
-        composable(Routes.notifications) {
-            Notifications(navController)
-        }
-        composable(Routes.termsofservice) {
-            TermsOfService(navController)
-        }
-        composable(Routes.privacypolicy) {
-            PrivacyPolicy(navController)
-        }
-        composable(Routes.forgotpassword) {
-            ForgotPassword(navController)
-        }
-        composable(Routes.resetpassword) {
-            ResetPassword(navController)
-        }
-        composable(Routes.profile) {
-            Profile(navController, userViewModel)
-        }
-        composable(Routes.meterreading) {
-            MeterReading(
-                navController = navController,
-                consumerViewModel = hiltViewModel(),
-                meterReadingViewModel = hiltViewModel(),
-                waterMeterDetailsViewModel = hiltViewModel(),
-                userViewModel = hiltViewModel()
-            )
-        }
-        composable(
-            route = "${Routes.seebill}/{readingID}",
-            arguments = listOf(navArgument("readingID") { type = NavType.StringType })
-        ) { backStackEntry ->
-            Bill(
-                navController = navController,
-                readingID = backStackEntry.arguments?.getString("readingID") ?: ""
-            )
-        }
-        composable(Routes.unreadList) {
-            UnreadMeter(navController)
-        }
-        composable(Routes.readList) {
-            ReadMeter(navController)
-        }
-        composable(Routes.penaltyList) {
-            PenaltyMeter(navController)
-        }
-        composable(
-            route = "${Routes.readingdetails}/{readingID}",
-            arguments = listOf(navArgument("readingID") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val readingID = backStackEntry.arguments?.getString("readingID") ?: ""
-            MeterReadingDetails(
-                navController = navController,
-                consumerViewModel = hiltViewModel(),
-                meterReadingViewModel = hiltViewModel(),
-                waterMeterDetailsViewModel = hiltViewModel(),
-                readingID = readingID
-            )
-        }
-        composable(Routes.helpcenter) {
-            HelpCenter(navController)
-        }
-        composable(Routes.about) {
-            About(navController)
-        }
-    }
     }
 }

@@ -183,21 +183,21 @@ class ConsumerListViewModel @Inject constructor(
 
                 val waterMeterDetails = if (settingsSnapshot.exists()) {
                     val data = settingsSnapshot.data
-                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
+                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<*, *>
                     val updatedAt = data?.get("updatedAt") as? Timestamp
                     WaterMeterDetailsData(
                         lastRead = billingPeriodFrom,
                         dueDate = billingPeriodTo,
                         meterloanFee = 0.0,
                         penaltyCharge = 0.0,
-                        rateResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        rateCommercial = (ratesByConsumerType?.get("commercial") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        rateIndustrial = (ratesByConsumerType?.get("industrial") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        rateInstitutional = (ratesByConsumerType?.get("institutional") as? Map<String, Any>)?.get("waterRate") as? Double ?: 0.0,
-                        penaltyResidential = (ratesByConsumerType?.get("residential") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        penaltyCommercial = (ratesByConsumerType?.get("commercial") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        penaltyIndustrial = (ratesByConsumerType?.get("industrial") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
-                        penaltyInstitutional = (ratesByConsumerType?.get("institutional") as? Map<String, Any>)?.get("penaltyRate") as? Double ?: 0.0,
+                        rateResidential = (ratesByConsumerType?.get("residential") as? Map<*, *>)?.get("waterRate") as? Double ?: 0.0,
+                        rateCommercial = (ratesByConsumerType?.get("commercial") as? Map<*, *>)?.get("waterRate") as? Double ?: 0.0,
+                        rateIndustrial = (ratesByConsumerType?.get("industrial") as? Map<*, *>)?.get("waterRate") as? Double ?: 0.0,
+                        rateInstitutional = (ratesByConsumerType?.get("institutional") as? Map<*, *>)?.get("waterRate") as? Double ?: 0.0,
+                        penaltyResidential = (ratesByConsumerType?.get("residential") as? Map<*, *>)?.get("penaltyRate") as? Double ?: 0.0,
+                        penaltyCommercial = (ratesByConsumerType?.get("commercial") as? Map<*, *>)?.get("penaltyRate") as? Double ?: 0.0,
+                        penaltyIndustrial = (ratesByConsumerType?.get("industrial") as? Map<*, *>)?.get("penaltyRate") as? Double ?: 0.0,
+                        penaltyInstitutional = (ratesByConsumerType?.get("institutional") as? Map<*, *>)?.get("penaltyRate") as? Double ?: 0.0,
                         updatedAt = updatedAt
                     )
                 } else {

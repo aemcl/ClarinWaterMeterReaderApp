@@ -34,9 +34,11 @@ data class MeterReadingEntity(
     val barangay: String,
     val billingPeriod: String,
     val isSynced: Boolean = false,
+    val readByUserName: String = "",
     val readByUserId: String,
     val readingDate: Long = System.currentTimeMillis(),
-    val ratePerCubicMeter: Double
+    val ratePerCubicMeter: Double,
+    val receiptNumber: String = ""
 )
 
 fun MeterReadingEntity.toMeterReading(): MeterReading {
@@ -71,9 +73,11 @@ fun MeterReadingData.toEntity(consumer: Consumer, billingPeriod: String,isSynced
         barangay = barangay,
         billingPeriod = billingPeriod,
         isSynced = false,
+        readByUserName = readByUserName,
         readByUserId = readByUserId,
         readingDate = readingDate.toDate().time,
-        ratePerCubicMeter = ratePerCubicMeter.toDouble()
+        ratePerCubicMeter = ratePerCubicMeter.toDouble(),
+        receiptNumber = receiptNumber
     )
 }
 
@@ -89,7 +93,9 @@ fun MeterReadingEntity.toMeterReadingData(): MeterReadingData {
         cubicMeterUsed = cubicMeterUsed.toInt(),
         amount = amount,
         readingDate = Timestamp(Date(readingDate)),
-        readByUserId = readByUserId, // Use entity readByUserId
-        ratePerCubicMeter = ratePerCubicMeter
+        readByUserName = readByUserName,
+        readByUserId = readByUserId,
+        ratePerCubicMeter = ratePerCubicMeter,
+        receiptNumber = receiptNumber
     )
 }

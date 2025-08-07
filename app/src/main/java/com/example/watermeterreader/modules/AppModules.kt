@@ -12,8 +12,8 @@ import com.example.watermeterreader.room.consumer.ConsumerDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDatabase
 import com.example.watermeterreader.room.notifications.SyncNotificationDao
-import com.google.firebase.auth.FirebaseAuth
 import com.example.watermeterreader.utils.PreferencesManager
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import dagger.Module
@@ -50,7 +50,7 @@ object AppModules {
         val firestore = FirebaseFirestore.getInstance()
         val settings = FirebaseFirestoreSettings.Builder()
             .setPersistenceEnabled(true)
-            .setCacheSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED) // Optimize cache size
+            .setCacheSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED)
             .build()
         firestore.firestoreSettings = settings
         return firestore
@@ -74,9 +74,10 @@ object AppModules {
         localDao: MeterReadingDao,
         context: Context,
         consumerRepository: ConsumerRepository,
-        auth: FirebaseAuth
+        auth: FirebaseAuth,
+        preferencesManager: PreferencesManager
     ): MeterReadingRepository {
-        return MeterReadingRepository(firestore, localDao, context, consumerRepository, auth)
+        return MeterReadingRepository(firestore, localDao, context, consumerRepository, auth, preferencesManager )
     }
 
     @Provides

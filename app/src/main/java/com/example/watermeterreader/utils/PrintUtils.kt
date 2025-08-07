@@ -180,7 +180,6 @@ fun PrinterSelectionScreen(
         )
     }
 }
-
 @SuppressLint("SimpleDateFormat", "DefaultLocale")
 fun printReceipt(
     context: Context,
@@ -206,11 +205,6 @@ fun printReceipt(
                 return@launch
             }
 
-            // TODO: Update printer specifications here once you have the printer
-            // - printerDpi: Default is 203; check your printer's DPI in its manual
-            // - printerWidthMM: Default is 48f; measure your printer's paper width in mm
-            // - printerNbrCharactersPerLine: Default is 32; check your printer's character capacity
-            // - charsetEncoding: Default is windows-1252 (ID 16); check your printer's supported charset
             val printer = EscPosPrinter(
                 printerConnection ?: try {
                     BluetoothPrintersConnections.selectFirstPaired() ?: throw Exception("No paired printer found")
@@ -233,7 +227,7 @@ fun printReceipt(
                 onResult(false, "Logo resource not found")
                 return@launch
             }
-            // TODO: Customize receipt content here
+
             val receiptText = buildString {
                 append("[L]<img>")
                 append(PrinterTextParserImg.bitmapToHexadecimalString(printer, logo))
@@ -269,13 +263,12 @@ fun printReceipt(
                 append("[C]================================\n")
                 append("[L]\n")
                 append("[L]Meter Reader:<u>${userData.pname}</u>[R]Bill Received:<u>${format.format(Date())}</u>\n")
-                append("[L]No:<b>${meterReading.readingID}<b>[R]Date Received: ${format.format(Date())}\n")
+                append("[L]No:<b>${meterReading.receiptNumber}</b>[R]Date Received: ${format.format(Date())}\n")
                 append("[L]\n")
                 append("[C]================================\n")
                 append("[L]Reminders:\n")
                 append("[L]1. Please examine the bill carefully, if no complaint is made within 3 days after receipt, the bill is considered true and correct.\n")
                 append("[L]2. Payments must be received not later than the due date to avoid late payment fees and disconnection notices.\n")
-                append("[L]\n")
                 append("[L]\n")
                 append("[C]================================\n")
                 append("[C]<barcode type='ean13' height='10'>${consumer.consumerId}</barcode>\n")
@@ -293,7 +286,6 @@ fun printReceipt(
         }
     }
 }
-
 
 @Suppress("DEPRECATION")
 open class BluetoothConnections {
@@ -355,9 +347,9 @@ class BluetoothPrintersConnections : BluetoothConnections() {
         return printersTmp.toTypedArray()
     }
 }
-
 @SuppressLint("SimpleDateFormat")
 fun generatePrintPreviewText(
+    context: Context,
     consumer: Consumer,
     meterReading: MeterReadingData,
     waterMeterDetails: WaterMeterDetailsData?,
@@ -369,6 +361,7 @@ fun generatePrintPreviewText(
             "${it.billingPeriodMonthFrom} ${it.billingPeriodDayFrom}, ${it.billingPeriodYearFrom} - " +
                     "${it.billingPeriodMonthTo} ${it.billingPeriodDayTo}, ${it.billingPeriodYearTo}"
         } ?: "N/A"
+
         append("Republic of the Philippines\n")
         append("Province of Bohol\n")
         append("MUNICIPALITY OF CLARIN\n")
@@ -402,7 +395,7 @@ fun generatePrintPreviewText(
         append("\n")
         append("Meter Reader: ${userData.pname}\n")
         append("Bill Received: ${format.format(Date())}\n")
-        append("No: ${meterReading.readingID}\n")
+        append("No: ${meterReading.receiptNumber}\n")
         append("Date Received: ${format.format(Date())}\n")
         append("\n")
         append("================================\n")

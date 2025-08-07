@@ -18,9 +18,10 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Suppress("KotlinConstantConditions")
 @Singleton
 class ConsumerRepository @Inject constructor(
-    private val db: FirebaseFirestore,
+    db: FirebaseFirestore,
     private val context: Context,
     val consumerDao: ConsumerDao,
     private val userRepository: UserRepository
@@ -219,99 +220,6 @@ class ConsumerRepository @Inject constructor(
                     Log.e("ConsumerRepository", "Permission denied. Ensure user has Reader role.")
                 }
                 return@withContext Result.failure(e)
-            }
-        }
-    }
-
-    suspend fun fetchAllConsumers(userAreaOffice: String? = null, source: Source = Source.CACHE): Result<List<Consumer>> {
-        return withContext(Dispatchers.IO) {
-            try {
-                // Try local database first
-                val localConsumers = if (userAreaOffice.isNullOrBlank()) {
-                    consumerDao.getAllConsumers()
-                } else {
-                    consumerDao.getConsumersByArea(userAreaOffice)
-                }.map { it.toConsumer() }
-                if (localConsumers.isNotEmpty()) {
-                    Log.d("ConsumerRepository", "Fetched ${localConsumers.size} consumers from local DB for barangay: ${userAreaOffice ?: "All"}")
-                    return@withContext Result.success(localConsumers)
-                }
-
-                // Fetch from Firestore if online or using cache
-                if (NetworkUtils.isNetworkAvailable(context) || source == Source.CACHE) {
-                    val query = if (userAreaOffice.isNullOrBlank()) {
-                        consumersCollection.get(source)
-                    } else {
-                        consumersCollection
-                            .whereEqualTo("barangay", userAreaOffice)
-                            .get(source)
-                    }
-                    val snapshot = query.await()
-                    val consumers = snapshot.toObjects(Consumer::class.java)
-                    if (source == Source.DEFAULT) {
-                        consumers.forEach {
-                            withContext(NonCancellable) {
-                                consumerDao.insert(it.toEntity())
-                            }
-                        }
-                    }
-                    Log.d("ConsumerRepository", "Fetched ${consumers.size} consumers from Firestore with source: $source")
-                    return@withContext Result.success(consumers)
-                }
-
-                Log.d("ConsumerRepository", "No consumers found for barangay: ${userAreaOffice ?: "All"}")
-                return@withContext Result.success(emptyList())
-            } catch (e: Exception) {
-                Log.e("ConsumerRepository", "Error fetching consumers: ${e.message}")
-                if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                    Log.e("ConsumerRepository", "Permission denied. Ensure user has Reader role and correct barangay.")
-                }
-                return@withContext Result.failure(e)
-            }
-        }
-    }
-
-    suspend fun updateConsumerPresentReading(consumerId: String, presentReading: Int): Result<Unit> {
-        return withContext(Dispatchers.IO) {
-            var querySnapshot: com.google.firebase.firestore.QuerySnapshot? = null // Declare outside try
-            try {
-                // Step 1: Query the consumers collection to find the document with the given consumerId
-                querySnapshot = consumersCollection
-                    .whereEqualTo("consumerId", consumerId)
-                    .get(Source.DEFAULT)
-                    .await()
-
-                if (querySnapshot.isEmpty) {
-                    Log.e("ConsumerRepository", "No consumer found for consumerId: $consumerId")
-                    return@withContext Result.failure(Exception("Consumer not found for consumerId: $consumerId"))
-                }
-
-                // Step 2: Get the Firestore document ID
-                val documentId = querySnapshot.documents.first().id
-
-                // Step 3: Update the presentReading field using a non-cancellable context
-                withContext(NonCancellable) {
-                    consumersCollection.document(documentId)
-                        .update("presentReading", presentReading)
-                        .await()
-                    Log.d("ConsumerRepository", "Successfully updated consumer $consumerId (documentId: $documentId) with presentReading: $presentReading")
-
-                    // Step 4: Update local Room database
-                    val consumer = querySnapshot.documents.first().toObject(Consumer::class.java)
-                    if (consumer != null) {
-                        consumerDao.insert(consumer.copy(presentReading = presentReading).toEntity())
-                        Log.d("ConsumerRepository", "Updated local consumer $consumerId with presentReading: $presentReading")
-                    }
-                }
-
-                Result.success(Unit)
-            } catch (e: Exception) {
-                Log.e("ConsumerRepository", "Failed to update consumer $consumerId presentReading: ${e.message}", e)
-                if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                    val barangay = querySnapshot?.documents?.firstOrNull()?.getString("barangay") ?: "unknown"
-                    Log.e("ConsumerRepository", "Permission denied. User: ${userRepository.getCurrentUserEmail()}, Barangay: $barangay")
-                }
-                Result.failure(e)
             }
         }
     }

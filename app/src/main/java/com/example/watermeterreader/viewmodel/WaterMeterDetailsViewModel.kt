@@ -94,12 +94,12 @@ class WaterMeterDetailsViewModel @Inject constructor(
 
                 if (settingsSnapshot.exists()) {
                     val data = settingsSnapshot.data
-                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<String, Any>
+                    val ratesByConsumerType = data?.get("ratesByConsumerType") as? Map<*, *>
                     Log.d("WaterMeterDetailsViewModel", "Fetched rates: $ratesByConsumerType")
 
                     // Safely convert rates to Double
                     fun getRate(type: String, key: String): Double {
-                        val rateMap = ratesByConsumerType?.get(type) as? Map<String, Any>
+                        val rateMap = ratesByConsumerType?.get(type) as? Map<*, *>
                         val value = rateMap?.get(key)
                         return when (value) {
                             is Double -> value

@@ -15,6 +15,8 @@ import com.example.watermeterreader.room.consumer.toEntity
 import com.example.watermeterreader.room.meterreading.toEntity
 import com.example.watermeterreader.utils.NetworkUtils
 import com.google.firebase.firestore.Source
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.HiltAndroidApp
@@ -39,6 +41,21 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        val remoteConfig = FirebaseRemoteConfig.getInstance()
+        remoteConfig.setConfigSettingsAsync(
+            FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(0) // Fetch every hour
+                .build()
+        )
+        remoteConfig.setDefaultsAsync(R.xml.remote_config_defaults)
+        remoteConfig.fetchAndActivate().addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                Log.d("WaterMeterReaderApp", "Remote Config fetched and activated successfully")
+            } else {
+                Log.e("WaterMeterReaderApp", "Failed to fetch Remote Config", task.exception)
+            }
+        }
+
         CoroutineScope(Dispatchers.IO).launch {
             // Fetch user’s area office first
             val userEmail = userRepository.getCurrentUserEmail()

@@ -8,19 +8,19 @@ import java.util.Locale
 
 @IgnoreExtraProperties
 data class WaterMeterDetailsData(
-    val lastRead: Timestamp, // Default, adjust if sourced elsewhere
-    val dueDate: Timestamp, // Default, adjust if sourced elsewhere
-    val meterloanFee: Double = 0.0, // Default, not in globalSettings
-    val penaltyCharge: Double = 0.0, // Default, not in globalSettings
-    val rateResidential: Double = 0.0, // Maps to ratesByConsumerType.residential.waterRate
-    val rateCommercial: Double = 0.0, // Maps to ratesByConsumerType.commercial.waterRate
-    val rateIndustrial: Double = 0.0, // Maps to ratesByConsumerType.industrial.waterRate
-    val rateInstitutional: Double = 0.0, // Maps to ratesByConsumerType.institutional.waterRate
-    val penaltyResidential: Double = 0.0, // Maps to ratesByConsumerType.residential.penaltyRate
-    val penaltyCommercial: Double = 0.0, // Maps to ratesByConsumerType.commercial.penaltyRate
-    val penaltyIndustrial: Double = 0.0, // Maps to ratesByConsumerType.industrial.penaltyRate
-    val penaltyInstitutional: Double = 0.0, // Maps to ratesByConsumerType.institutional.penaltyRate
-    val updatedAt: Timestamp? = null // Maps to updatedAt
+    val lastRead: Timestamp,
+    val dueDate: Timestamp,
+    val meterloanFee: Double = 0.0,
+    val penaltyCharge: Double = 0.0,
+    val rateResidential: Double = 0.0,
+    val rateCommercial: Double = 0.0,
+    val rateIndustrial: Double = 0.0,
+    val rateInstitutional: Double = 0.0,
+    val penaltyResidential: Double = 0.0,
+    val penaltyCommercial: Double = 0.0,
+    val penaltyIndustrial: Double = 0.0,
+    val penaltyInstitutional: Double = 0.0,
+    val updatedAt: Timestamp? = null
 ) {
     constructor() : this(Timestamp.now(), Timestamp.now(), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null)
 

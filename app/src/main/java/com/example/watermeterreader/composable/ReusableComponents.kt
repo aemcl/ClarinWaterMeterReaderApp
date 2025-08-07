@@ -52,14 +52,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.R
 import com.example.watermeterreader.Routes
@@ -117,7 +115,6 @@ fun ListCard(
     uniqueReadingRoute: String,
     navController: NavController,
     isClickable: Boolean = true
-    /*status: Boolean*/
 ) {
     Card(
         modifier = Modifier
@@ -525,27 +522,27 @@ fun ImagePreviewOverlay(
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false) // Allow dialog to use full screen width
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.85f)) // Dark semi-transparent background
-                .clickable(onClick = onDismissRequest), // Dismiss by clicking background
+                .background(Color.Black.copy(alpha = 0.85f))
+                .clickable(onClick = onDismissRequest),
             contentAlignment = Alignment.Center
         ) {
             Card(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
-                    .fillMaxWidth(0.9f) // Image card takes 90% of screen width
-                    .aspectRatio(1f)    // Keep it square, adjust if your images are different
-                    .clickable(onClick = {}) // To prevent click through to the background dismiss
+                    .fillMaxWidth(0.9f)
+                    .aspectRatio(1f)
+                    .clickable(onClick = {})
             ) {
-                Box(contentAlignment = Alignment.Center) { // Center image within the card
+                Box(contentAlignment = Alignment.Center) {
                     Image(
                         painter = painterResource(id = imageRes),
                         contentDescription = "Image Preview",
-                        contentScale = ContentScale.Fit, // Fit the image within the card bounds
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                     // Close button at the top-right of the Card
@@ -558,7 +555,7 @@ fun ImagePreviewOverlay(
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "Close Preview",
-                            tint = MaterialTheme.colorScheme.onSurface // Or a more contrasting color
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -567,36 +564,3 @@ fun ImagePreviewOverlay(
     }
 }
 
-
-@Composable
-fun SupportFormat(
-    title:  String,
-    question:  String,
-    content: String
-) {
-    Column {
-        if (title.isNotEmpty()) {
-            Text(
-                text = title,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Left,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
-        if (question.isNotEmpty()) {
-            Text(
-                text = question,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
-        }
-        Text(
-            text = content,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Normal,
-            lineHeight = 20.sp
-        )
-    }
-}

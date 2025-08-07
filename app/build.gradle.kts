@@ -92,7 +92,8 @@ dependencies {
     implementation (libs.firebase.firestore.ktx)
     implementation(libs.androidx.runtime.livedata)
     implementation(libs.kotlinx.coroutines.play.services)
-
+    implementation("com.google.firebase:firebase-config-ktx:22.1.2")
+    implementation(libs.gson)
     // Hilt Core
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.navigation.compose)

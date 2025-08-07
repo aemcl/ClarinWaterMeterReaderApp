@@ -67,15 +67,6 @@ fun Profile(
                     onValueChange = { it }
                 )
             }
-            userData?.userID?.let {
-                InputField(
-                    label = "Account Number",
-                    status = true,
-                    value = it,
-                    textColor = MaterialTheme.colorScheme.onSurface,
-                    onValueChange = { it }
-                )
-            }
             userData?.barangay?.let {
                 InputField(
                     label = "Area Office",

@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import java.util.UUID
 
 object FirestoreUserCollection {
     const val READERS = "readers"
@@ -119,6 +119,14 @@ class UserRepository @Inject constructor(
     fun getCurrentUserId(): String? {
         return auth.currentUser?.uid
     }
+
+    fun getCurrentUserName(): String? {
+        // Try cached user data first
+        _userData.value?.pname?.takeIf { it.isNotBlank() }?.let { return it }
+        // Fallback to FirebaseAuth displayName
+        return auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
+    }
+
 
     suspend fun sendPasswordResetRequest(
         userEmail: String,
@@ -224,6 +232,4 @@ class UserRepository @Inject constructor(
         _isLoading.value = false
         _errorState.value = null
     }
-
-    fun getCurrentUserData(): UserData? = _userData.value
 }

@@ -30,7 +30,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +58,6 @@ fun Settings(
 
     val isSyncing by meterReadingViewModel.isSyncing.collectAsState()
 
-    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit){
@@ -80,13 +78,6 @@ fun Settings(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 55.dp)
                 )}
-
-            userData?.userID?.let{
-                Text(
-                    text = "Account Number: $it",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
             Button(
                 onClick = {
                     if (!isSyncing){

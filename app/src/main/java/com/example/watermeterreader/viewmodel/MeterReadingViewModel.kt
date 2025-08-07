@@ -3,7 +3,6 @@ package com.example.watermeterreader.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.WorkManager
 import com.example.watermeterreader.ReadingEventService
 import com.example.watermeterreader.model.Consumer
 import com.example.watermeterreader.model.MeterReadingData
@@ -50,7 +49,7 @@ enum class SortOrder {
 @HiltViewModel
 class MeterReadingViewModel @Inject constructor(
     private val meterReadingRepository: MeterReadingRepository,
-    private val workManager: WorkManager,
+//    private val workManager: WorkManager,
     private val userRepository: UserRepository,
     private val notificationRepository: NotificationRepository,
     private val consumerRepository: ConsumerRepository,
@@ -79,10 +78,8 @@ class MeterReadingViewModel @Inject constructor(
 
     private val _consumer = MutableStateFlow<Consumer?>(null)
     private val _waterMeterDetails = MutableStateFlow<WaterMeterDetailsData?>(null)
-    private val _readerId = MutableStateFlow<String?>(null)
 
     private val _currentUserData = MutableStateFlow<UserData?>(null)
-    val currentUserData: StateFlow<UserData?> = _currentUserData.asStateFlow()
 
     val allMeterReadings: StateFlow<List<MeterReadingData>> =
         combine(_rawMeterReadings, _historySortOrder) { readings, sortOrder ->
@@ -165,7 +162,12 @@ class MeterReadingViewModel @Inject constructor(
             Log.e("MeterReadingViewModel", "Cannot record reading: User ID not found")
             return
         }
-
+        val actualUserName = userRepository.getCurrentUserName() ?: run {
+            _saveStatus.value = SaveReadingStatus.Error("User not logged in")
+            Log.e("MeterReadingViewModel", "Cannot record reading: User Name not found")
+            return
+        }
+        Log.d("MeterReadingViewModel", "User Name: $actualUserName, User ID: $actualUserId")
         Log.d("MeterReadingViewModel", "Starting to record reading for consumer: ${consumer.consumerName}, reading: $presentReadingValue")
         Log.d("MeterReadingViewModel", "Consumer type: ${consumer.consumerType}")
         Log.d("MeterReadingViewModel", "Available rates: residential=${waterDetails.rateResidential}, commercial=${waterDetails.rateCommercial}, industrial=${waterDetails.rateIndustrial}, institutional=${waterDetails.rateInstitutional}")
@@ -178,7 +180,7 @@ class MeterReadingViewModel @Inject constructor(
             _saveStatus.value = SaveReadingStatus.Loading
 
             try {
-                val previousReading = consumer.presentReading ?: 0
+                val previousReading = consumer.presentReading
                 if (presentReadingValue < previousReading) {
                     _saveStatus.value = SaveReadingStatus.Error("Invalid reading: present reading must be greater than or equal to previous reading")
                     Log.e("MeterReadingViewModel", "Invalid reading: present=$presentReadingValue, previous=$previousReading")
@@ -207,6 +209,7 @@ class MeterReadingViewModel @Inject constructor(
 
                 val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                     .format(Date())
+                val receiptNumber = preferencesManager.getNextReceiptNumber(actualUserId) // Use user-specific receipt number
                 val readingToSave = MeterReadingData(
                     readingID = UUID.randomUUID().toString(),
                     consumerId = consumer.consumerId,
@@ -219,11 +222,13 @@ class MeterReadingViewModel @Inject constructor(
                     ratePerCubicMeter = ratePerCubicMeter,
                     amount = amount,
                     readingDate = Timestamp(System.currentTimeMillis() / 1000, 0),
+                    readByUserName = actualUserName,
                     readByUserId = actualUserId,
                     billingPeriod = billingPeriod,
                     isSynced = false,
                     meterLoan = 0.0,
-                    otherCharges = 0.0
+                    otherCharges = 0.0,
+                    receiptNumber = receiptNumber
                 )
 
                 // Step 1: Query for consumer document ID
@@ -236,13 +241,12 @@ class MeterReadingViewModel @Inject constructor(
                     Log.e("MeterReadingViewModel", "Consumer not found for consumerId: ${consumer.consumerId}")
                     return@launch
                 }
-                val consumerDocumentId = querySnapshot.documents.first().id
 
                 // Step 2: Save reading and update consumer in a transaction
-                meterReadingRepository.saveReadingAndUpdateConsumer(readingToSave, consumerDocumentId, presentReadingValue).onSuccess { savedReading ->
+                meterReadingRepository.saveReadingAndUpdateConsumer(readingToSave).onSuccess { savedReading ->
                     _currentMeterReadingDetails.value = savedReading
                     _saveStatus.value = SaveReadingStatus.Success(savedReading)
-                    Log.d("MeterReadingViewModel", "Reading processing successful. ID: ${savedReading.readingID}, Synced: ${savedReading.isSynced}")
+                    Log.d("MeterReadingViewModel", "Reading saved with receiptNumber: ${savedReading.receiptNumber}")
 
                     // Step 3: Refresh consumer data
                     consumerRepository.refreshConsumerAfterSync(consumer.consumerId).fold(
@@ -345,7 +349,6 @@ class MeterReadingViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
-                val userAreaOffice = _currentUserData.value?.barangay ?: "default_area_office"
                 val result = meterReadingRepository.syncLocalReadings()
                 result.fold(
                     onSuccess = { (successfulFirestoreSyncs, failedFirestoreSyncs) ->
@@ -396,7 +399,7 @@ class MeterReadingViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
-                val userAreaOffice = _currentUserData.value?.barangay ?: "default_area_office"
+//                val userAreaOffice = _currentUserData.value?.barangay ?: "default_area_office"
                 val result = meterReadingRepository.syncLocalReadings()
                 result.fold(
                     onSuccess = { (successfulCount, failedCount) ->
@@ -429,7 +432,7 @@ class MeterReadingViewModel @Inject constructor(
                         addNotification("Sync Failed", "An error occurred: ${e.message}", false)
                     }
                 )
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 addNotification("Sync Error", "A critical error occurred during sync.", false)
             } finally {
                 _isSyncing.value = false

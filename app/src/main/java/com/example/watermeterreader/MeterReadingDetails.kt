@@ -239,6 +239,7 @@ fun MeterReadingDetails(
                                     meterReading = meterReading!!,
                                     waterMeterDetails = waterMeterDetails,
                                     userData = userData!!,
+                                    context = context
                                 )
                                 showPrintPreview = true
                             },

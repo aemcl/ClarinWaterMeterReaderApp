@@ -8,7 +8,3 @@ data class UserData(
 ){
     constructor() : this("", "", "", "")
 }
-/*
-jakepanganiban@gmail.com --- reader002---
-anasantos@gmail.com ---reader001---
- */
