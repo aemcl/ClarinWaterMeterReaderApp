@@ -8,20 +8,24 @@ import com.example.watermeterreader.room.consumer.ConsumerDao
 import com.example.watermeterreader.room.consumer.ConsumerEntity
 import com.example.watermeterreader.room.notifications.SyncNotificationDao
 import com.example.watermeterreader.room.notifications.SyncNotificationEntity
+import com.example.watermeterreader.room.receiptnumber.ReceiptNumberCounter
+import com.example.watermeterreader.room.receiptnumber.ReceiptNumberDao
 
 @Database(
     entities = [
         MeterReadingEntity::class,
         SyncNotificationEntity::class,
-        ConsumerEntity::class
+        ConsumerEntity::class,
+        ReceiptNumberCounter::class
     ],
-    version = 19,
+    version = 21,
     exportSchema = true
 )
 abstract class MeterReadingDatabase : RoomDatabase() {
     abstract fun meterReadingDao(): MeterReadingDao
     abstract fun syncNotificationDao(): SyncNotificationDao
     abstract fun consumerDao(): ConsumerDao
+    abstract fun receiptNumberDao(): ReceiptNumberDao
 
     companion object {
         @Volatile

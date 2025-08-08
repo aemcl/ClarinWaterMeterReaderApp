@@ -27,14 +27,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.watermeterreader.composable.ListCard
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.NotificationsViewModel
 
 @Composable
 fun Notifications(
     navController: NavController,
-    meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
+    meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
+    notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
-    val notifications by meterReadingViewModel.syncNotifications.collectAsState()
-
+    val notifications by notificationsViewModel.syncNotifications.collectAsState()
+    val unreadCount by notificationsViewModel.unreadNotificationCount.collectAsState()
     Column(
         modifier = Modifier
             .fillMaxSize()

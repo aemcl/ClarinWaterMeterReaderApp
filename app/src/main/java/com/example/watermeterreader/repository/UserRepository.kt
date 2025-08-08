@@ -85,7 +85,7 @@ class UserRepository @Inject constructor(
                 val documentSnapshot = querySnapshot.documents[0]
                 val userData = UserData(
                     pname = documentSnapshot.getString("pname") ?: "",
-                    barangay = documentSnapshot.getString("barangay") ?: "",
+                    _barangay = documentSnapshot.getString("barangay") ?: "",
                     userID = documentSnapshot.id,
                     email = documentSnapshot.getString("email") ?: ""
                 )

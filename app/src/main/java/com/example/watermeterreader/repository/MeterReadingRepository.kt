@@ -1,5 +1,6 @@
 package com.example.watermeterreader.repository
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import com.example.watermeterreader.model.Consumer
@@ -7,6 +8,8 @@ import com.example.watermeterreader.model.MeterReadingData
 import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.example.watermeterreader.room.meterreading.toEntity
 import com.example.watermeterreader.room.meterreading.toMeterReadingData
+import com.example.watermeterreader.room.receiptnumber.ReceiptNumberCounter
+import com.example.watermeterreader.room.receiptnumber.ReceiptNumberDao
 import com.example.watermeterreader.utils.NetworkUtils
 import com.example.watermeterreader.utils.PreferencesManager
 import com.google.firebase.Timestamp
@@ -20,8 +23,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
@@ -35,29 +38,36 @@ class MeterReadingRepository @Inject constructor(
     internal val context: Context,
     private val consumerRepository: ConsumerRepository,
     private val auth: FirebaseAuth,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val receiptNumberDao: ReceiptNumberDao
 ) {
     private val readingsCollection = firestore.collection("meterReadings")
     internal val consumersCollection = firestore.collection("consumers")
-    private val settingsCollection = firestore.collection("receiptNumber") // Collection for receipt number
+    private val settingsCollection = firestore.collection("receiptNumber")
 
-    suspend fun syncReceiptNumber(userId: String) {
+    suspend fun syncReceiptNumber(userId: String, deviceId: String) {
         withContext(Dispatchers.IO) {
             if (!NetworkUtils.isNetworkAvailable(context)) {
                 Log.d("MeterReadingRepository", "No network, skipping receipt number sync for user: $userId")
                 return@withContext
             }
             try {
-                val userPrefix = userId.take(8)
-                val docRef = settingsCollection.document("receipt_counter_$userPrefix")
+                // Fetch local counter before transaction
+                val localCounter = receiptNumberDao.getCounter("counter_$userId")
+                    ?: ReceiptNumberCounter(id = "counter_$userId", lastReceiptNumber = 0)
+                val localNumber = localCounter.lastReceiptNumber
+
+                val docRef = settingsCollection.document("receipt_counter_$userId")
                 firestore.runTransaction { transaction ->
                     val snapshot = transaction.get(docRef)
                     val currentServerNumber = snapshot.getLong("last_receipt_number")?.toInt() ?: 0
-                    val localNumber = preferencesManager.getInt("receipt_number_$userPrefix", 0)
                     val maxNumber = maxOf(currentServerNumber, localNumber)
                     transaction.set(docRef, mapOf("last_receipt_number" to maxNumber))
-                    preferencesManager.setReceiptNumber(userId, maxNumber)
-                }.await()
+                    maxNumber // Return maxNumber for use after transaction
+                }.await().let { maxNumber ->
+                    // Update local counter after transaction
+                    receiptNumberDao.insert(ReceiptNumberCounter(id = "counter_$userId", lastReceiptNumber = maxNumber))
+                }
                 Log.d("MeterReadingRepository", "Receipt number synced successfully for user: $userId")
             } catch (e: Exception) {
                 Log.e("MeterReadingRepository", "Failed to sync receipt number for user: $userId: ${e.message}")
@@ -66,8 +76,34 @@ class MeterReadingRepository @Inject constructor(
     }
 
 
+    @SuppressLint("DefaultLocale")
+    suspend fun generateReceiptNumber(userId: String, deviceId: String): String {
+        return withContext(Dispatchers.IO) {
+            val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+            val counter = if (NetworkUtils.isNetworkAvailable(context)) {
+                val docRef = settingsCollection.document("receipt_counter_$userId")
+                val newNumber = firestore.runTransaction { transaction ->
+                    val snapshot = transaction.get(docRef)
+                    val currentNumber = snapshot.getLong("last_receipt_number")?.toInt() ?: 0
+                    val newNumber = currentNumber + 1
+                    transaction.set(docRef, mapOf("last_receipt_number" to newNumber))
+                    newNumber
+                }.await()
+                receiptNumberDao.insert(ReceiptNumberCounter(id = "counter_$userId", lastReceiptNumber = newNumber))
+                newNumber
+            } else {
+                val localCounter = receiptNumberDao.getCounter() ?: ReceiptNumberCounter(id = "counter_$userId")
+                val newNumber = localCounter.lastReceiptNumber + 1
+                receiptNumberDao.insert(ReceiptNumberCounter(id = "counter_$userId", lastReceiptNumber = newNumber))
+                newNumber
+            }
+            String.format("WMR-%s-%s-%03d", timestamp, deviceId.take(8), counter)
+        }
+    }
+
     suspend fun saveReadingAndUpdateConsumer(
         meterReadingData: MeterReadingData,
+        deviceId: String
     ): Result<MeterReadingData> {
         return withContext(Dispatchers.IO) {
             val consumerId = meterReadingData.consumerId
@@ -109,10 +145,10 @@ class MeterReadingRepository @Inject constructor(
             val localGeneratedReadingId = UUID.randomUUID().toString()
             val readingDataWithTempIdAndAddress = meterReadingData.copy(
                 readingID = localGeneratedReadingId,
-                barangay = meterReadingData.barangay.ifEmpty { consumer.barangay },
+                _barangay = meterReadingData.barangay.ifEmpty { consumer.barangay },
                 readByUserId = meterReadingData.readByUserId,
                 readByUserName = meterReadingData.readByUserName,
-                receiptNumber = meterReadingData.receiptNumber // Use provided receiptNumber
+                receiptNumber = meterReadingData.receiptNumber
             )
             Log.d("MeterReadingRepository", "Saving reading with barangay: ${readingDataWithTempIdAndAddress.barangay}, readByUserId: ${readingDataWithTempIdAndAddress.readByUserId}, receiptNumber: ${readingDataWithTempIdAndAddress.receiptNumber}")
 
@@ -144,20 +180,10 @@ class MeterReadingRepository @Inject constructor(
 
                     var finalReadingDataForFirestore = readingDataWithTempIdAndAddress
                     if (!existingReading.isEmpty) {
-                        // Conflict detected, assign new receipt number from global counter
-                        val userPrefix = meterReadingData.readByUserId.take(8)
-                        val docRef = settingsCollection.document("receipt_counter_$userPrefix")
-                        val newNumber = firestore.runTransaction { transaction ->
-                            val snapshot = transaction.get(docRef)
-                            val currentServerNumber = snapshot.getLong("last_receipt_number")?.toInt() ?: 0
-                            val newNumber = currentServerNumber + 1
-                            transaction.set(docRef, mapOf("last_receipt_number" to newNumber))
-                            newNumber
-                        }.await()
-                        val newReceiptNumber = "$userPrefix-${newNumber.toString().padStart(7, '0')}"
+                        // Conflict detected, assign new receipt number
+                        val newReceiptNumber = generateReceiptNumber(meterReadingData.readByUserId, deviceId)
                         finalReadingDataForFirestore = readingDataWithTempIdAndAddress.copy(receiptNumber = newReceiptNumber)
                         Log.d("MeterReadingRepository", "Receipt number conflict detected, assigned new receipt number: $newReceiptNumber")
-                        preferencesManager.setReceiptNumber(meterReadingData.readByUserId, newNumber)
                     }
 
                     val readingMillis = finalReadingDataForFirestore.readingDate.toDate().time
@@ -209,7 +235,7 @@ class MeterReadingRepository @Inject constructor(
                     }
                     consumerRepository.refreshConsumerAfterSync(actualConsumerDocumentId)
                     Log.d("MeterReadingRepository", "Reading saved to Firestore: $firestoreReadingId and local record updated.")
-                    syncReceiptNumber(meterReadingData.readByUserId)
+                    syncReceiptNumber(meterReadingData.readByUserId, deviceId)
                     return@withContext Result.success(finalReadingData)
                 } catch (e: Exception) {
                     Log.e("MeterReadingRepository", "Saved locally (ID: $localGeneratedReadingId, receiptNumber: ${readingDataWithTempIdAndAddress.receiptNumber}), but Firestore sync failed during save: ${e.message}")
@@ -404,6 +430,7 @@ class MeterReadingRepository @Inject constructor(
             Log.e("MeterReadingRepository", "No authenticated user found")
             return Result.failure(Exception("No authenticated user"))
         }
+        val deviceId = currentUser.uid.take(8)
         Log.d("MeterReadingRepository", "Authenticated user: ${currentUser.email}, uid: ${currentUser.uid}")
 
         for (reading in unsyncedReadings) {
@@ -421,19 +448,9 @@ class MeterReadingRepository @Inject constructor(
                 var finalReadingData = meterReadingData
                 if (!existingReading.isEmpty) {
                     // Conflict detected, assign new receipt number
-                    val userPrefix = meterReadingData.readByUserId.take(8)
-                    val docRef = settingsCollection.document("receipt_counter_$userPrefix")
-                    val newNumber = firestore.runTransaction { transaction ->
-                        val snapshot = transaction.get(docRef)
-                        val currentServerNumber = snapshot.getLong("last_receipt_number")?.toInt() ?: 0
-                        val newNumber = currentServerNumber + 1
-                        transaction.set(docRef, mapOf("last_receipt_number" to newNumber))
-                        newNumber
-                    }.await()
-                    val newReceiptNumber = "$userPrefix-${newNumber.toString().padStart(7, '0')}"
+                    val newReceiptNumber = generateReceiptNumber(meterReadingData.readByUserId, deviceId)
                     finalReadingData = meterReadingData.copy(receiptNumber = newReceiptNumber)
                     Log.d("MeterReadingRepository", "Receipt number conflict detected during sync, assigned new receipt number: $newReceiptNumber")
-                    preferencesManager.setReceiptNumber(meterReadingData.readByUserId, newNumber)
                 }
 
                 val readingMillis = finalReadingData.readingDate.toDate().time
@@ -515,10 +532,9 @@ class MeterReadingRepository @Inject constructor(
         }
 
         Log.d("MeterReadingRepository", "Sync process finished. Successful: $successfulSyncs, Failed: $failedSyncs")
-        syncReceiptNumber(currentUser.uid)
+        syncReceiptNumber(currentUser.uid, deviceId)
         return Result.success(Pair(successfulSyncs, failedSyncs))
     }
-
 
     suspend fun getUnsyncedReadingsList(): List<MeterReadingData> {
         return withContext(Dispatchers.IO) {

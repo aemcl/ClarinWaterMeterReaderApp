@@ -10,7 +10,7 @@ data class MeterReadingData(
     @PropertyName("consumerName") val consumerName: String = "",
     @PropertyName("meterSerial") val meterSerial: String = "",
     @PropertyName("consumerId") val consumerId: String = "",
-    @PropertyName("barangay") val barangay: String = "",
+    @PropertyName("barangay") private val _barangay: String = "",
     @PropertyName("previousReading") val previousReading: Int = 0,
     @PropertyName("presentReading") val presentReading: Int = 0,
     @PropertyName("cubicMeterUsed") val cubicMeterUsed: Int = 0,
@@ -26,4 +26,6 @@ data class MeterReadingData(
     @PropertyName("receiptNumber") val receiptNumber: String = "",
 ) {
     constructor() : this("", "", "", "", "", 0, 0, 0, 0.0, Timestamp.now(), "", "", 0.0)
+    val barangay: String
+        get() = _barangay.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }

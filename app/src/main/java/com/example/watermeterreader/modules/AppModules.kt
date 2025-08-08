@@ -1,18 +1,21 @@
-@file:Suppress("DEPRECATION")
 package com.example.watermeterreader.modules
 
+import MIGRATION_1_2
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.example.watermeterreader.ReadingEventService
 import com.example.watermeterreader.repository.ConsumerRepository
 import com.example.watermeterreader.repository.MeterReadingRepository
+import com.example.watermeterreader.repository.NotificationRepository
 import com.example.watermeterreader.repository.UserRepository
 import com.example.watermeterreader.room.consumer.ConsumerDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDao
 import com.example.watermeterreader.room.meterreading.MeterReadingDatabase
 import com.example.watermeterreader.room.notifications.SyncNotificationDao
+import com.example.watermeterreader.room.receiptnumber.ReceiptNumberDao
 import com.example.watermeterreader.utils.PreferencesManager
+import com.example.watermeterreader.viewmodel.NotificationsViewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -46,6 +49,28 @@ object AppModules {
 
     @Provides
     @Singleton
+    fun provideMeterReadingDatabase(@ApplicationContext appContext: Context): MeterReadingDatabase {
+        return Room.databaseBuilder(
+            appContext,
+            MeterReadingDatabase::class.java,
+            "water_meter_reader_database"
+        )
+            .addMigrations(MIGRATION_1_2)
+            .fallbackToDestructiveMigration(false)
+            .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideNotificationsViewModel(
+        notificationRepository: NotificationRepository,
+        userRepository: UserRepository
+    ): NotificationsViewModel {
+        return NotificationsViewModel(notificationRepository, userRepository)
+    }
+
+    @Provides
+    @Singleton
     fun provideFirestore(): FirebaseFirestore {
         val firestore = FirebaseFirestore.getInstance()
         val settings = FirebaseFirestoreSettings.Builder()
@@ -75,21 +100,10 @@ object AppModules {
         context: Context,
         consumerRepository: ConsumerRepository,
         auth: FirebaseAuth,
-        preferencesManager: PreferencesManager
+        preferencesManager: PreferencesManager,
+        receiptNumberDao: ReceiptNumberDao
     ): MeterReadingRepository {
-        return MeterReadingRepository(firestore, localDao, context, consumerRepository, auth, preferencesManager )
-    }
-
-    @Provides
-    @Singleton
-    fun provideMeterReadingDatabase(@ApplicationContext appContext: Context): MeterReadingDatabase {
-        return Room.databaseBuilder(
-            appContext,
-            MeterReadingDatabase::class.java,
-            "water_meter_reader_database"
-        )
-            .fallbackToDestructiveMigration(false)
-            .build()
+        return MeterReadingRepository(firestore, localDao, context, consumerRepository, auth, preferencesManager, receiptNumberDao)
     }
 
     @Provides
@@ -100,6 +114,11 @@ object AppModules {
     @Provides
     fun provideConsumerDao(database: MeterReadingDatabase): ConsumerDao {
         return database.consumerDao()
+    }
+
+    @Provides
+    fun provideReceiptNumberDao(database: MeterReadingDatabase): ReceiptNumberDao {
+        return database.receiptNumberDao()
     }
 
     @Provides
@@ -120,4 +139,13 @@ object AppModules {
         return ReadingEventService()
     }
 
+    @Provides
+    @Singleton
+    fun provideNotificationRepository(
+        syncNotificationDao: SyncNotificationDao,
+        userRepository: UserRepository,
+        @ApplicationContext context: Context
+    ): NotificationRepository {
+        return NotificationRepository(syncNotificationDao, userRepository, context)
+    }
 }

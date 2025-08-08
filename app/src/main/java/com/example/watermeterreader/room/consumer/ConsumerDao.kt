@@ -13,15 +13,18 @@ interface ConsumerDao {
     @Query("SELECT * FROM consumers WHERE consumerId = :consumerId")
     suspend fun getConsumerByAccountNumber(consumerId: String): ConsumerEntity?
 
-    @Query("SELECT * FROM consumers WHERE consumerName LIKE :query || '%' AND barangay = :barangay LIMIT 5")
+    @Query("SELECT * FROM consumers WHERE consumerName LIKE :query || '%' AND LOWER(barangay) = LOWER(:barangay) LIMIT 5")
     suspend fun searchConsumersByName(query: String, barangay: String): List<ConsumerEntity>
 
-    @Query("SELECT * FROM consumers WHERE meterSerial LIKE :query || '%' AND barangay = :barangay LIMIT 5")
+    @Query("SELECT * FROM consumers WHERE meterSerial LIKE :query || '%' AND LOWER(barangay) = LOWER(:barangay) LIMIT 5")
     suspend fun searchConsumersBySerial(query: String, barangay: String): List<ConsumerEntity>
 
     @Query("SELECT * FROM consumers")
     suspend fun getAllConsumers(): List<ConsumerEntity>
 
-    @Query("SELECT * FROM consumers WHERE barangay = :barangay")
+    @Query("SELECT * FROM consumers WHERE LOWER(barangay) = LOWER(:barangay)")
     suspend fun getConsumersByArea(barangay: String): List<ConsumerEntity>
+
+    @Query("DELETE FROM consumers")
+    suspend fun clearAll() // Added to clear local cache for debugging
 }

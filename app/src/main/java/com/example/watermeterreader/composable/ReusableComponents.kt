@@ -222,7 +222,7 @@ fun InnerCard(
     title: String,
     content: String,
     additionalText: String,
-    progress: Float? = null, //progress bar
+    progress: Float? = null,
     cardColor: Color = MaterialTheme.colorScheme.onPrimary,
     textColor: Color = MaterialTheme.colorScheme.onPrimary,
     cardRoute: String,
@@ -231,12 +231,11 @@ fun InnerCard(
 ) {
     val titleFontSize = if (cardRoute.isEmpty() && !clickableStatus) {
         when {
-            title.length > 6 -> 30.sp // Very long barangay name
-            title.length > 5 -> 48.sp  // Moderately long barangay name
-            else -> 52.sp              // Short barangay name
+            title.length >= 7 -> 28.sp
+            else -> 44.sp
         }
     } else {
-        52.sp // Default font size for other cards (unread, read, penalty)
+        52.sp
     }
     Card(
         modifier = Modifier

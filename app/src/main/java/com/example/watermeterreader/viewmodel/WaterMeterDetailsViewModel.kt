@@ -56,7 +56,7 @@ class WaterMeterDetailsViewModel @Inject constructor(
                 }
 
                 val userData = userResult.getOrNull()
-                val barangay = userData?.barangay
+                val barangay = userData?.rawBarangay
                 if (barangay.isNullOrBlank()) {
                     _error.value = "User barangay not set"
                     _waterMeterDetails.value = null

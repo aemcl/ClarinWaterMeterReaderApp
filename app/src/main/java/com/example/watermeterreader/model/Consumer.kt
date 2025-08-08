@@ -8,8 +8,8 @@ data class Consumer(
     @PropertyName("consumerId") val consumerId: String = "",
     @PropertyName("meterSerial") val meterSerial: String = "",
     @PropertyName("consumerName") val consumerName: String = "",
-    @PropertyName("barangay") val barangay: String = "",
-    @PropertyName("consumerType") val consumerType: String = "",
+    @PropertyName("barangay") private val _barangay: String = "",
+    @PropertyName("consumerType") private val _consumerType: String = "",
     @PropertyName("readingID") val readingID: String? = null,
     @PropertyName("otherCharges") val otherCharges: Double = 0.0,
     @PropertyName("meterloan") val meterloan: Double = 0.0,
@@ -18,4 +18,12 @@ data class Consumer(
     @PropertyName("lastReadingDate") var lastReadingDate: Timestamp? = null
 ) {
     constructor() : this("", "", "", "", "", null, 0.0, 0.0, 0, null)
+    val barangay: String
+        get() = _barangay.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+   val rawBarangay: String
+        get() = _barangay
+    val consumerType: String
+        get() = _consumerType.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+    val rawConsumerType: String
+        get() = _consumerType
 }

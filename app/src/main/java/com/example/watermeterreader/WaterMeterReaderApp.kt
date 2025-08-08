@@ -57,6 +57,7 @@ class WaterMeterReaderApp : Application(), Configuration.Provider {
         }
 
         CoroutineScope(Dispatchers.IO).launch {
+            Log.d("WaterMeterReaderApp", "Cleared local consumer cache")
             // Fetch user’s area office first
             val userEmail = userRepository.getCurrentUserEmail()
             val barangay = if (userEmail != null) {

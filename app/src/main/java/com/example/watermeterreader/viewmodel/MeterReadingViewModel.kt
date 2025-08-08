@@ -49,12 +49,12 @@ enum class SortOrder {
 @HiltViewModel
 class MeterReadingViewModel @Inject constructor(
     private val meterReadingRepository: MeterReadingRepository,
-//    private val workManager: WorkManager,
     private val userRepository: UserRepository,
     private val notificationRepository: NotificationRepository,
     private val consumerRepository: ConsumerRepository,
     private val readingEventService: ReadingEventService,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val notificationsViewModel: NotificationsViewModel
 ) : ViewModel() {
     private var currentConsumer: Consumer? = null
     private var currentWaterDetails: WaterMeterDetailsData? = null
@@ -72,9 +72,6 @@ class MeterReadingViewModel @Inject constructor(
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
     private val _historySortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
     val historySortOrder: StateFlow<SortOrder> = _historySortOrder.asStateFlow()
-    private val _notificationsSortOrder = MutableStateFlow(SortOrder.LATEST_FIRST)
-    val notificationsSortOrder: StateFlow<SortOrder> = _notificationsSortOrder.asStateFlow()
-    private val _rawSyncNotifications: Flow<List<SyncNotification>> = notificationRepository.getNotificationsForCurrentUser()
 
     private val _consumer = MutableStateFlow<Consumer?>(null)
     private val _waterMeterDetails = MutableStateFlow<WaterMeterDetailsData?>(null)
@@ -93,28 +90,6 @@ class MeterReadingViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    val syncNotifications: StateFlow<List<SyncNotification>> =
-        combine(_rawSyncNotifications, _notificationsSortOrder) { notifications, sortOrder ->
-            Log.d("MeterReadingVM", "Sorting notifications with order: $sortOrder. Original count: ${notifications.size}")
-            when (sortOrder) {
-                SortOrder.LATEST_FIRST -> notifications.sortedByDescending { it.timestamp }
-                SortOrder.OLDEST_FIRST -> notifications.sortedBy { it.timestamp }
-            }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
-
-    val unreadNotificationCount: StateFlow<Int> =
-        notificationRepository.getUnreadNotificationCountForCurrentUser()
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = 0
-            )
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -167,9 +142,10 @@ class MeterReadingViewModel @Inject constructor(
             Log.e("MeterReadingViewModel", "Cannot record reading: User Name not found")
             return
         }
-        Log.d("MeterReadingViewModel", "User Name: $actualUserName, User ID: $actualUserId")
+        val deviceId = actualUserId.take(8)
+        Log.d("MeterReadingViewModel", "User Name: $actualUserName, User ID: $actualUserId, Device ID: $deviceId")
         Log.d("MeterReadingViewModel", "Starting to record reading for consumer: ${consumer.consumerName}, reading: $presentReadingValue")
-        Log.d("MeterReadingViewModel", "Consumer type: ${consumer.consumerType}")
+        Log.d("MeterReadingViewModel", "Consumer type: ${consumer.rawConsumerType}")
         Log.d("MeterReadingViewModel", "Available rates: residential=${waterDetails.rateResidential}, commercial=${waterDetails.rateCommercial}, industrial=${waterDetails.rateIndustrial}, institutional=${waterDetails.rateInstitutional}")
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -188,19 +164,19 @@ class MeterReadingViewModel @Inject constructor(
                 }
                 val cubicMeterUsed = presentReadingValue - previousReading
 
-                val ratePerCubicMeter = when (consumer.consumerType.lowercase().trim()) {
+                val ratePerCubicMeter = when (consumer.rawConsumerType.lowercase().trim()) {
                     "residential" -> waterDetails.rateResidential
                     "commercial" -> waterDetails.rateCommercial
                     "industrial" -> waterDetails.rateIndustrial
                     "institutional" -> waterDetails.rateInstitutional
                     else -> {
-                        Log.e("MeterReadingViewModel", "Unknown consumer type: ${consumer.consumerType}")
+                        Log.e("MeterReadingViewModel", "Unknown consumer type: ${consumer.rawConsumerType}")
                         0.0
                     }
                 }
                 if (ratePerCubicMeter == 0.0) {
                     _saveStatus.value = SaveReadingStatus.Error("Invalid rate: Unable to determine rate for consumer type")
-                    Log.e("MeterReadingViewModel", "Rate per cubic meter is 0.0 for consumer type: ${consumer.consumerType}")
+                    Log.e("MeterReadingViewModel", "Rate per cubic meter is 0.0 for consumer type: ${consumer.rawConsumerType}")
                     return@launch
                 }
 
@@ -209,13 +185,13 @@ class MeterReadingViewModel @Inject constructor(
 
                 val billingPeriod = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
                     .format(Date())
-                val receiptNumber = preferencesManager.getNextReceiptNumber(actualUserId) // Use user-specific receipt number
+                val receiptNumber = meterReadingRepository.generateReceiptNumber(actualUserId, deviceId)
                 val readingToSave = MeterReadingData(
                     readingID = UUID.randomUUID().toString(),
                     consumerId = consumer.consumerId,
                     consumerName = consumer.consumerName,
                     meterSerial = consumer.meterSerial,
-                    barangay = consumer.barangay,
+                    _barangay = consumer.rawBarangay,
                     previousReading = previousReading,
                     presentReading = presentReadingValue,
                     cubicMeterUsed = cubicMeterUsed,
@@ -231,7 +207,6 @@ class MeterReadingViewModel @Inject constructor(
                     receiptNumber = receiptNumber
                 )
 
-                // Step 1: Query for consumer document ID
                 val querySnapshot = meterReadingRepository.consumersCollection
                     .whereEqualTo("consumerId", consumer.consumerId)
                     .get(Source.DEFAULT)
@@ -242,13 +217,11 @@ class MeterReadingViewModel @Inject constructor(
                     return@launch
                 }
 
-                // Step 2: Save reading and update consumer in a transaction
-                meterReadingRepository.saveReadingAndUpdateConsumer(readingToSave).onSuccess { savedReading ->
+                meterReadingRepository.saveReadingAndUpdateConsumer(readingToSave, deviceId).onSuccess { savedReading ->
                     _currentMeterReadingDetails.value = savedReading
                     _saveStatus.value = SaveReadingStatus.Success(savedReading)
                     Log.d("MeterReadingViewModel", "Reading saved with receiptNumber: ${savedReading.receiptNumber}")
 
-                    // Step 3: Refresh consumer data
                     consumerRepository.refreshConsumerAfterSync(consumer.consumerId).fold(
                         onSuccess = { updatedConsumer ->
                             if (updatedConsumer != null) {
@@ -261,7 +234,6 @@ class MeterReadingViewModel @Inject constructor(
                         }
                     )
 
-                    // Step 4: Trigger sync
                     forceSyncPendingReadings()
                 }.onFailure { e ->
                     _saveStatus.value = SaveReadingStatus.Error("Failed to save reading: ${e.message}")
@@ -355,11 +327,23 @@ class MeterReadingViewModel @Inject constructor(
                         val totalAttemptedFirestore = successfulFirestoreSyncs + failedFirestoreSyncs
                         if (totalAttemptedFirestore > 0) {
                             if (successfulFirestoreSyncs > 0 && failedFirestoreSyncs == 0) {
-                                addNotification("Sync Successful", "$successfulFirestoreSyncs readings synced successfully to the server.", true)
+                                notificationsViewModel.addNotification(
+                                    "Sync Successful",
+                                    "$successfulFirestoreSyncs readings synced successfully to the server.",
+                                    true
+                                )
                             } else if (successfulFirestoreSyncs > 0 && failedFirestoreSyncs > 0) {
-                                addNotification("Sync Partially Successful", "$successfulFirestoreSyncs readings synced, $failedFirestoreSyncs failed. Check details.", false)
+                                notificationsViewModel.addNotification(
+                                    "Sync Partially Successful",
+                                    "$successfulFirestoreSyncs readings synced, $failedFirestoreSyncs failed. Check details.",
+                                    false
+                                )
                             } else {
-                                addNotification("Sync Failed", "Failed to sync $failedFirestoreSyncs readings to the server. Please check connection or try again.", false)
+                                notificationsViewModel.addNotification(
+                                    "Sync Failed",
+                                    "Failed to sync $failedFirestoreSyncs readings to the server. Please check connection or try again.",
+                                    false
+                                )
                             }
                             refreshMeterReadings()
                             // Refresh consumer data for all synced readings
@@ -368,27 +352,37 @@ class MeterReadingViewModel @Inject constructor(
                                 consumerRepository.refreshConsumerAfterSync(reading.consumerId).fold(
                                     onSuccess = { updatedConsumer ->
                                         if (updatedConsumer != null) {
-                                            Log.d("MeterReadingVM", "Refreshed consumer ${reading.consumerId} with lastRecordedReading: ${updatedConsumer.presentReading}")
+                                            Log.d("MeterReadingVM", "Refreshed consumer ${reading.consumerId}")
                                         }
                                     },
                                     onFailure = { e ->
                                         Log.e("MeterReadingVM", "Error refreshing consumer ${reading.consumerId}", e)
-                                        addNotification("Consumer Refresh Failed", "Failed to refresh consumer data: ${e.message}", false)
+                                        notificationsViewModel.addNotification(
+                                            "Consumer Refresh Failed",
+                                            "Failed to refresh consumer data: ${e.message}",
+                                            false
+                                        )
                                     }
                                 )
                             }
-                        } else {
-                            Log.i("MeterReadingVM", "Settings Sync: No readings to upload to Firestore.")
                         }
                     },
                     onFailure = { e ->
                         Log.e("MeterReadingVM", "Settings Sync: Repository sync failed", e)
-                        addNotification("Sync Error", "An error occurred during server sync: ${e.message}", false)
+                        notificationsViewModel.addNotification(
+                            "Sync Error",
+                            "An error occurred during server sync: ${e.message}",
+                            false
+                        )
                     }
                 )
             } catch (e: Exception) {
                 Log.e("MeterReadingVM", "Settings Sync: Critical error during sync", e)
-                addNotification("Sync Critical Error", "A critical error occurred. Please check logs.", false)
+                notificationsViewModel.addNotification(
+                    "Sync Critical Error",
+                    "A critical error occurred. Please check logs.",
+                    false
+                )
             } finally {
                 _isSyncing.value = false
             }
@@ -399,41 +393,63 @@ class MeterReadingViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
-//                val userAreaOffice = _currentUserData.value?.barangay ?: "default_area_office"
                 val result = meterReadingRepository.syncLocalReadings()
                 result.fold(
                     onSuccess = { (successfulCount, failedCount) ->
                         if (successfulCount > 0) {
-                            addNotification("Sync Complete", "$successfulCount readings were successfully synced or already exist on the server.", true)
+                            notificationsViewModel.addNotification(
+                                "Sync Complete",
+                                "$successfulCount readings were successfully synced or already exist on the server.",
+                                true
+                            )
                             refreshMeterReadings()
-
                             val unsyncedReadings = meterReadingRepository.getUnsyncedReadingsList()
                             unsyncedReadings.forEach { reading ->
                                 consumerRepository.refreshConsumerAfterSync(reading.consumerId).fold(
                                     onSuccess = { updatedConsumer ->
                                         if (updatedConsumer != null) {
-                                            Log.d("MeterReadingVM", "Refreshed consumer ${reading.consumerId} with lastRecordedReading: ${updatedConsumer.presentReading}")
+                                            Log.d("MeterReadingVM", "Refreshed consumer ${reading.consumerId}")
                                         }
                                     },
                                     onFailure = { e ->
                                         Log.e("MeterReadingVM", "Error refreshing consumer ${reading.consumerId}", e)
-                                        addNotification("Consumer Refresh Failed", "Failed to refresh consumer data: ${e.message}", false)
+                                        notificationsViewModel.addNotification(
+                                            "Consumer Refresh Failed",
+                                            "Failed to refresh consumer data: ${e.message}",
+                                            false
+                                        )
                                     }
                                 )
                             }
                         } else if (failedCount > 0) {
-                            addNotification("Sync Incomplete", "$failedCount readings could not be synced. Check connection or try again.", false)
+                            notificationsViewModel.addNotification(
+                                "Sync Incomplete",
+                                "$failedCount readings could not be synced. Check connection or try again.",
+                                false
+                            )
                         } else {
                             Log.i("MeterReadingVM", "Force Sync: No readings to sync.")
-                            addNotification("Sync Complete", "No new readings to sync.", true)
+                            notificationsViewModel.addNotification(
+                                "Sync Complete",
+                                "No new readings to sync.",
+                                true
+                            )
                         }
                     },
                     onFailure = { e ->
-                        addNotification("Sync Failed", "An error occurred: ${e.message}", false)
+                        notificationsViewModel.addNotification(
+                            "Sync Failed",
+                            "An error occurred: ${e.message}",
+                            false
+                        )
                     }
                 )
             } catch (_: Exception) {
-                addNotification("Sync Error", "A critical error occurred during sync.", false)
+                notificationsViewModel.addNotification(
+                    "Sync Error",
+                    "A critical error occurred during sync.",
+                    false
+                )
             } finally {
                 _isSyncing.value = false
             }
@@ -459,12 +475,6 @@ class MeterReadingViewModel @Inject constructor(
         }
     }
 
-    fun markAllNotificationsAsRead() {
-        viewModelScope.launch(Dispatchers.IO) {
-            notificationRepository.markAllNotificationsAsReadForCurrentUserInDb()
-        }
-    }
-
     fun toggleHistorySortOrder() {
         _historySortOrder.value = if (_historySortOrder.value == SortOrder.LATEST_FIRST) {
             SortOrder.OLDEST_FIRST
@@ -472,15 +482,6 @@ class MeterReadingViewModel @Inject constructor(
             SortOrder.LATEST_FIRST
         }
         Log.d("MeterReadingVM", "History sort order toggled to: ${_historySortOrder.value}")
-    }
-
-    fun toggleNotificationsSortOrder() {
-        _notificationsSortOrder.value = if (_notificationsSortOrder.value == SortOrder.LATEST_FIRST) {
-            SortOrder.OLDEST_FIRST
-        } else {
-            SortOrder.LATEST_FIRST
-        }
-        Log.d("MeterReadingVM", "Notifications sort order toggled to: ${_notificationsSortOrder.value}")
     }
 
     fun refreshMeterReadings() {
@@ -502,29 +503,27 @@ class MeterReadingViewModel @Inject constructor(
 
             if (currentUserEmail == null) {
                 Log.w("MeterReadingVM", "Cannot clear history: User email not found.")
-                addNotification("Clear History Failed", "User not logged in. Cannot clear history.", false)
+                notificationsViewModel.addNotification(
+                    "Clear History Failed",
+                    "User not logged in. Cannot clear history.",
+                    false
+                )
                 _isLoading.value = false
                 return@launch
             }
 
             Log.d("MeterReadingVM", "Clearing displayed history for Area: $areaOfficeToClear")
             val previousReadingsCount = _rawMeterReadings.value.size
-            _rawMeterReadings.value = emptyList() // Clear the in-memory list
-            preferencesManager.saveLastClearTimestamp(System.currentTimeMillis()) // Save the clear timestamp
+            _rawMeterReadings.value = emptyList()
+            preferencesManager.saveLastClearTimestamp(System.currentTimeMillis())
             Log.d("MeterReadingVM", "Cleared $previousReadingsCount readings from displayed history for Area: $areaOfficeToClear")
 
-            addNotification(
+            notificationsViewModel.addNotification(
                 "History Cleared",
                 "Successfully cleared $previousReadingsCount readings from the displayed history for $areaOfficeToClear. Data remains in storage.",
                 true
             )
             _isLoading.value = false
-        }
-    }
-
-    fun clearAllNotifications() {
-        viewModelScope.launch(Dispatchers.IO) {
-            notificationRepository.clearAllNotificationsForCurrentUserFromDb()
         }
     }
 }

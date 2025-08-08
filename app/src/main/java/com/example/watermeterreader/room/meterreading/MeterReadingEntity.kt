@@ -87,7 +87,7 @@ fun MeterReadingEntity.toMeterReadingData(): MeterReadingData {
         consumerName = consumerName,
         meterSerial = meterSerial,
         consumerId = consumerId,
-        barangay = barangay,
+        _barangay = barangay,
         previousReading = previousReading.toInt(),
         presentReading = presentReading.toInt(),
         cubicMeterUsed = cubicMeterUsed.toInt(),

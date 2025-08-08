@@ -54,6 +54,7 @@ import com.example.watermeterreader.pages.Settings
 import com.example.watermeterreader.viewmodel.AuthState
 import com.example.watermeterreader.viewmodel.AuthViewModel
 import com.example.watermeterreader.viewmodel.MeterReadingViewModel
+import com.example.watermeterreader.viewmodel.NotificationsViewModel
 import com.example.watermeterreader.viewmodel.SortOrder
 import com.example.watermeterreader.viewmodel.UserViewModel
 
@@ -62,10 +63,11 @@ fun MainScreen(
     navController: NavController,
     authViewModel: AuthViewModel = hiltViewModel(),
     userViewModel: UserViewModel = hiltViewModel(),
-    meterReadingViewModel: MeterReadingViewModel = hiltViewModel()
+    meterReadingViewModel: MeterReadingViewModel = hiltViewModel(),
+    notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
     val authState = authViewModel.authState.observeAsState()
-    val unreadNotificationCount by meterReadingViewModel.unreadNotificationCount.collectAsState()
+    val unreadCount by notificationsViewModel.unreadNotificationCount.collectAsState()
     val showClearReadingsConfirmationDialog = remember { mutableStateOf(false) }
     val showClearNotificationsConfirmationDialog = remember { mutableStateOf(false) }
 
@@ -73,7 +75,7 @@ fun MainScreen(
     var selectedIndex by selectedIndexState
     var showDropdownMenu by remember { mutableStateOf(false) }
     val historySortOrder by meterReadingViewModel.historySortOrder.collectAsState()
-    val notificationsSortOrder by meterReadingViewModel.notificationsSortOrder.collectAsState()
+    val notificationsSortOrder by notificationsViewModel.notificationsSortOrder.collectAsState()
     val fabVisibleIndices = listOf(0, 1, 2)
 
     LaunchedEffect(authState.value) {
@@ -119,7 +121,7 @@ fun MainScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        meterReadingViewModel.clearAllNotifications()
+                        notificationsViewModel.clearAllNotifications()
                         showClearNotificationsConfirmationDialog.value = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -155,7 +157,7 @@ fun MainScreen(
         NavItem(
             label = "Notifications",
             icon = Icons.Default.Notifications,
-            badgeCount = unreadNotificationCount,
+            badgeCount = unreadCount,
             route = Routes.notifications,
             topBarNavIcon = null,
             topBarActionIcon = Icons.Filled.MoreHoriz,
@@ -234,7 +236,7 @@ fun MainScreen(
                                     if (selectedIndex == 1) {
                                         meterReadingViewModel.toggleHistorySortOrder()
                                     } else if (selectedIndex == 2) {
-                                        meterReadingViewModel.toggleNotificationsSortOrder()
+                                        notificationsViewModel.toggleNotificationsSortOrder()
                                     }
                                 }
                             )
@@ -262,7 +264,7 @@ fun MainScreen(
                                     leadingIcon = { Icon(Icons.Default.MarkEmailRead, contentDescription = null) },
                                     text = { Text("Mark All as Read") },
                                     onClick = {
-                                        meterReadingViewModel.markAllNotificationsAsRead()
+                                        notificationsViewModel.markAllNotificationsAsRead()
                                         showDropdownMenu = false
                                     }
                                 )

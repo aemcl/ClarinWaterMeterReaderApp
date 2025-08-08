@@ -69,7 +69,10 @@ fun Settings(
             else -> Unit
         }
     }
-     Box(modifier = Modifier.fillMaxSize()){
+     Box(
+         modifier = Modifier
+             .fillMaxSize()
+     ){
         SettingsProfileLayout(navController, profileImageRes = R.drawable.user) {
             userData?.pname?.let{
                 Text(

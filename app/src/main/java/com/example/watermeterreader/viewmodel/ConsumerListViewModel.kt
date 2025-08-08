@@ -126,7 +126,7 @@ class ConsumerListViewModel @Inject constructor(
                     onSuccess = { userData ->
                         _currentUserData.value = userData
                         if (userData != null) {
-                            val barangay = userData.barangay
+                            val barangay = userData.rawBarangay
                             if (barangay.isNotBlank()) {
                                 fetchConsumers(barangay)
                             } else {
@@ -214,7 +214,7 @@ class ConsumerListViewModel @Inject constructor(
                 // Process each consumer
                 allConsumersInArea.forEach { consumer ->
                     try {
-                        if (consumer.barangay.equals(meterReaderAreaOffice, ignoreCase = true)) {
+                        if (consumer.rawBarangay.equals(meterReaderAreaOffice, ignoreCase = true)) {
                             // Use MeterReadingRepository to fetch readings from local DB or Firestore
                             val readingsResult = meterReadingRepository.getReadingsForConsumer(consumer.consumerId)
                             val latestReading = readingsResult.getOrNull()?.firstOrNull { reading ->
@@ -266,7 +266,7 @@ class ConsumerListViewModel @Inject constructor(
 
     private fun refreshForConsumer(consumerId: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            _currentUserData.value?.barangay?.let { areaOffice ->
+            _currentUserData.value?.rawBarangay?.let { areaOffice ->
                 Log.d("ConsumerListViewModel", "Refreshing consumer lists for consumer: $consumerId in barangay: $areaOffice")
                 fetchConsumers(areaOffice)
             } ?: run {
